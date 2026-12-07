@@ -253,15 +253,15 @@ class SchoolCalendarController extends Controller
 
         // Template hari libur umum & pendidikan di Indonesia (Tahun Masehi & Perkiraan Hijriyah)
         $templates = [
-            // Semester Gasal (Juli - Desember)
+            // Semester Ganjil (Juli - Desember)
             ['judul' => 'Tahun Baru Islam (1 Muharram)', 'tanggal' => "{$year}-07-07", 'tipe' => 'libur_nasional', 'is_libur' => true, 'warna' => '#ef4444'],
             ['judul' => 'Hari Kemerdekaan RI Ke-'.($year - 1945), 'tanggal' => "{$year}-08-17", 'tipe' => 'libur_nasional', 'is_libur' => true, 'warna' => '#ef4444'],
             ['judul' => 'Maulid Nabi Muhammad SAW', 'tanggal' => "{$year}-09-15", 'tipe' => 'libur_nasional', 'is_libur' => true, 'warna' => '#ef4444'],
-            ['judul' => 'Penilaian Sumatif Tengah Semester (ASTS) Gasal', 'tanggal_mulai' => "{$year}-09-23", 'tanggal_selesai' => "{$year}-09-28", 'tipe' => 'kbm_khusus', 'is_libur' => false, 'warna' => '#10b981'],
+            ['judul' => 'Penilaian Sumatif Tengah Semester (ASTS) Ganjil', 'tanggal_mulai' => "{$year}-09-23", 'tanggal_selesai' => "{$year}-09-28", 'tipe' => 'kbm_khusus', 'is_libur' => false, 'warna' => '#10b981'],
             ['judul' => 'Hari Guru Nasional & Milad SDI BIM', 'tanggal' => "{$year}-11-25", 'tipe' => 'kegiatan_sekolah', 'is_libur' => false, 'warna' => '#3b82f6'],
-            ['judul' => 'Penilaian Sumatif Akhir Semester (ASAS) Gasal', 'tanggal_mulai' => "{$year}-12-02", 'tanggal_selesai' => "{$year}-12-07", 'tipe' => 'kbm_khusus', 'is_libur' => false, 'warna' => '#10b981'],
-            ['judul' => 'Pembagian Rapor Semester Gasal', 'tanggal' => "{$year}-12-20", 'tipe' => 'kegiatan_sekolah', 'is_libur' => false, 'warna' => '#8b5cf6'],
-            ['judul' => 'Libur Akhir Semester Gasal & Cuti Bersama', 'tanggal_mulai' => "{$year}-12-23", 'tanggal_selesai' => "{$year}-12-31", 'tipe' => 'libur_semester', 'is_libur' => true, 'warna' => '#dc2626'],
+            ['judul' => 'Penilaian Sumatif Akhir Semester (ASAS) Ganjil', 'tanggal_mulai' => "{$year}-12-02", 'tanggal_selesai' => "{$year}-12-07", 'tipe' => 'kbm_khusus', 'is_libur' => false, 'warna' => '#10b981'],
+            ['judul' => 'Pembagian Rapor Semester Ganjil', 'tanggal' => "{$year}-12-20", 'tipe' => 'kegiatan_sekolah', 'is_libur' => false, 'warna' => '#8b5cf6'],
+            ['judul' => 'Libur Akhir Semester Ganjil & Cuti Bersama', 'tanggal_mulai' => "{$year}-12-23", 'tanggal_selesai' => "{$year}-12-31", 'tipe' => 'libur_semester', 'is_libur' => true, 'warna' => '#dc2626'],
             ['judul' => 'Hari Raya Natal', 'tanggal' => "{$year}-12-25", 'tipe' => 'libur_nasional', 'is_libur' => true, 'warna' => '#ef4444'],
 
             // Semester Genap (Januari - Juni tahun berikutnya)

@@ -853,7 +853,7 @@ onMounted(() => {
                       </div>
 
                       <div class="text-xs font-black text-slate-800">
-                        {{ rc.periode || (rc.semester === 'gasal' ? 'Semester Gasal' : 'Semester Genap') }}
+                        {{ rc.periode || (rc.semester === 'gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
                       </div>
                       <div class="text-[11px] text-slate-500 mt-0.5">
                         Fase {{ rc.fase || 'A' }} • {{ rc.grades_count || 0 }} Nilai Aspek/Mapel

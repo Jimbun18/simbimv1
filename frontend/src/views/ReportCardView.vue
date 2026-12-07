@@ -277,7 +277,7 @@ onMounted(() => {
                 class="px-2.5 py-0.5 text-[10px] font-bold rounded-full uppercase tracking-wider"
                 :class="activeSubMenu === 'semester_1' ? 'bg-blue-100 text-blue-800' : activeSubMenu === 'semester_2' ? 'bg-teal-100 text-teal-800' : activeSubMenu === 'triwulan_3' ? 'bg-purple-100 text-purple-800' : 'bg-emerald-100 text-emerald-800'"
               >
-                {{ activeSubMenu === 'semester_1' ? 'Akhir Semester 1 (Gasal)' : activeSubMenu === 'semester_2' ? 'Akhir Semester 2 (Genap)' : activeSubMenu === 'triwulan_3' ? 'Pertengahan Semester 2 (Genap)' : 'Pertengahan Semester 1 (Gasal)' }}
+                {{ activeSubMenu === 'semester_1' ? 'Akhir Semester 1 (Ganjil)' : activeSubMenu === 'semester_2' ? 'Akhir Semester 2 (Genap)' : activeSubMenu === 'triwulan_3' ? 'Pertengahan Semester 2 (Genap)' : 'Pertengahan Semester 1 (Ganjil)' }}
               </span>
             </div>
           </div>
@@ -422,7 +422,7 @@ onMounted(() => {
           >
             <span>
               {{ 
-                activeSubMenu === 'semester_1' ? 'Periode: Semester 1 (Akhir Gasal)' : 
+                activeSubMenu === 'semester_1' ? 'Periode: Semester 1 (Akhir Ganjil)' : 
                 activeSubMenu === 'triwulan_3' ? 'Periode: Triwulan 3 (Tengah Genap)' : 
                 'Periode: Semester 2 (Akhir Genap / Kenaikan Kelas)' 
               }}
@@ -440,7 +440,7 @@ onMounted(() => {
           <p class="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
             <template v-if="activeSubMenu === 'semester_1'">
               Sesuai alur kalender akademik SDI Bina Insan Mandiri, saat ini sistem memprioritaskan penuntasan 
-              <strong>Rapor Triwulan 1 (Pertengahan Semester Gasal)</strong>. Rapor Semester 1 (Kurikulum Merdeka 18 Mata Pelajaran & Ekstrakurikuler) akan dibuka menjelang akhir semester Gasal.
+              <strong>Rapor Triwulan 1 (Pertengahan Semester Ganjil)</strong>. Rapor Semester 1 (Kurikulum Merdeka 18 Mata Pelajaran & Ekstrakurikuler) akan dibuka menjelang akhir semester Ganjil.
             </template>
             <template v-else-if="activeSubMenu === 'triwulan_3'">
               Rapor Triwulan 3 merupakan penilaian pertengahan semester Genap yang akan dibuka pada jadwal pelaksanaan Triwulan 3.

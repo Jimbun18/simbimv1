@@ -65,7 +65,7 @@
           </div>
 
           <h4 class="text-base font-black text-slate-900 leading-snug">
-            {{ rc.periode || (rc.semester === 'gasal' ? 'Semester Gasal' : 'Semester Genap') }}
+            {{ rc.periode || (rc.semester === 'gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
           </h4>
           <div class="text-xs text-slate-500 mt-1">
             Tahun Pelajaran {{ rc.academic_year?.nama || '-' }} • {{ rc.school_class?.nama_kelas || '-' }}

@@ -711,7 +711,7 @@ const totalMerdekaPages = computed(() => {
                     <span class="w-20 font-bold text-slate-800 shrink-0">Semester</span>
                     <span class="mr-2 font-bold">:</span>
                     <div class="flex-1 border border-sky-400 rounded-md px-2 py-0.5 font-semibold text-slate-900 bg-white">
-                      {{ props.activeReportCard.semester === 'Genap' ? 'II (Genap)' : 'I (Gasal)' }}
+                      {{ props.activeReportCard.semester === 'Genap' ? 'II (Genap)' : 'I (Ganjil)' }}
                     </div>
                   </div>
                   <div class="flex items-center">
@@ -1409,7 +1409,7 @@ const totalMerdekaPages = computed(() => {
                   <tr>
                     <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Semester</td>
                     <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.semester === 'Gasal' ? 'Gasal' : 'Genap' }}</td>
+                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.semester === 'Gasal' ? 'Ganjil' : 'Genap' }}</td>
                   </tr>
                   <tr>
                     <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Tahun Ajaran</td>

@@ -18,7 +18,7 @@ const activeSemesterInfo = ref<{
   reopened: boolean
 }>({
   academicYear: '2026/2027',
-  semester: 'Gasal',
+  semester: 'Ganjil',
   status: 'aktif',
   reopened: false,
 })
@@ -31,7 +31,7 @@ const loadActivePeriod = async () => {
       if (activeSem) {
         activeSemesterInfo.value = {
           academicYear: activeSem.academic_year?.nama || '2026/2027',
-          semester: activeSem.semester_label || (activeSem.semester === 'gasal' ? 'Gasal' : 'Genap'),
+          semester: activeSem.semester_label || (activeSem.semester === 'gasal' ? 'Ganjil' : 'Genap'),
           status: 'aktif',
           reopened: false,
         }
@@ -40,7 +40,7 @@ const loadActivePeriod = async () => {
         if (reopenedSem) {
           activeSemesterInfo.value = {
             academicYear: reopenedSem.academic_year?.nama || '2026/2027',
-            semester: reopenedSem.semester_label || (reopenedSem.semester === 'gasal' ? 'Gasal' : 'Genap'),
+            semester: reopenedSem.semester_label || (reopenedSem.semester === 'gasal' ? 'Ganjil' : 'Genap'),
             status: 'reopened',
             reopened: true,
           }
@@ -49,7 +49,7 @@ const loadActivePeriod = async () => {
           if (lockedSem) {
             activeSemesterInfo.value = {
               academicYear: lockedSem.academic_year?.nama || '2026/2027',
-              semester: lockedSem.semester_label || (lockedSem.semester === 'gasal' ? 'Gasal' : 'Genap'),
+              semester: lockedSem.semester_label || (lockedSem.semester === 'gasal' ? 'Ganjil' : 'Genap'),
               status: 'terkunci',
               reopened: false,
             }

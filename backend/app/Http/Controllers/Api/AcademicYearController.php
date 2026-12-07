@@ -87,7 +87,7 @@ class AcademicYearController extends Controller
             targetType: AcademicYear::class,
             targetId: $year->id,
             dataSesudah: $year->toArray(),
-            keterangan: "Membuat tahun ajaran {$year->nama} beserta semester Gasal & Genap."
+            keterangan: "Membuat tahun ajaran {$year->nama} beserta semester Ganjil & Genap."
         );
 
         return response()->json([

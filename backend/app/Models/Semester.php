@@ -78,7 +78,7 @@ class Semester extends Model
 
     public function getSemesterLabelAttribute(): string
     {
-        return strtolower($this->semester) === 'genap' ? 'Genap' : 'Gasal';
+        return strtolower($this->semester) === 'genap' ? 'Genap' : 'Ganjil';
     }
 
     public function getNamaLengkapAttribute(): string

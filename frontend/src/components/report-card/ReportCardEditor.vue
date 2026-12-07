@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/auth';
 import { showConfirm, showWarning } from '../../services/swal';
+import { generateCapaianKompetensi } from '../../data/capaianKompetensiTemplates';
 import type { ReportCardDetail, SubjectGrade } from './types';
 
 const props = defineProps<{
@@ -80,12 +81,39 @@ watch(
         card.tempat_tanggal = 'Purwokerto, 4 April 2026';
       }
     }
+
+    if (card.jenis_rapor === 'kurikulum_merdeka' && Array.isArray(card.grades)) {
+      const tingkat = getReportCardTingkat();
+      card.grades.forEach((g) => {
+        if (!g.capaian_kompetensi || !String(g.capaian_kompetensi).trim()) {
+          const pred = g.predikat && g.predikat !== '-' ? g.predikat : calculatePredicate(g.nilai_akhir);
+          if (pred !== '-') {
+            const autoText = generateCapaianKompetensi(tingkat, g.nama_mapel, pred);
+            if (autoText) {
+              g.capaian_kompetensi = autoText;
+            }
+          }
+        }
+      });
+    }
   },
   { immediate: true }
 );
 
 
-// Auto predicate calculation from score
+// Ambil tingkat kelas (1-6) dari data rapor yang sedang dibuka
+const getReportCardTingkat = (): number | null => {
+  const card: any = activeReportCard.value;
+  const tingkat = card?.student?.school_class?.tingkat ?? card?.school_class?.tingkat;
+  if (tingkat !== undefined && tingkat !== null && !isNaN(Number(tingkat))) {
+    return Number(tingkat);
+  }
+  const className = card?.student?.school_class?.nama ?? card?.school_class?.nama ?? '';
+  const match = String(className).match(/\b([1-6])\b/);
+  return match ? Number(match[1]) : null;
+};
+
+// Auto predicate & capaian kompetensi calculation from score
 const calculatePredicate = (score?: number | null | string): string => {
   if (score === null || score === undefined || score === '' || isNaN(Number(score))) return '-';
   const num = Number(score);
@@ -93,6 +121,23 @@ const calculatePredicate = (score?: number | null | string): string => {
   if (num > 83) return 'B';
   if (num >= 75) return 'C';
   return 'D';
+};
+
+const handleGradeScoreInput = (g: SubjectGrade) => {
+  const pred = calculatePredicate(g.nilai_akhir);
+  g.predikat = pred;
+  if (activeReportCard.value?.jenis_rapor === 'kurikulum_merdeka') {
+    const autoText = generateCapaianKompetensi(getReportCardTingkat(), g.nama_mapel, pred);
+    if (autoText) {
+      g.capaian_kompetensi = autoText;
+    } else if (
+      pred === '-' &&
+      typeof g.capaian_kompetensi === 'string' &&
+      g.capaian_kompetensi.startsWith('Mencapai kompetensi ')
+    ) {
+      g.capaian_kompetensi = '';
+    }
+  }
 };
 
 // Computed stats for the report card
@@ -497,12 +542,12 @@ const removeExtracurricularRow = (index: number) => {
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="font-black text-sm sm:text-base text-slate-900 tracking-tight">
-                  {{ activeReportCard.semester === 'Gasal' ? 'Penilaian Rapor: Semester 1 (Gasal)' : 'Penilaian Rapor: Semester 2 (Genap)' }}
+                  {{ activeReportCard.semester === 'Gasal' ? 'Penilaian Rapor: Semester 1 (Ganjil)' : 'Penilaian Rapor: Semester 2 (Genap)' }}
                 </span>
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
                   :class="activeReportCard.semester === 'Gasal' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-teal-100 text-teal-800 border border-teal-200'"
                 >
-                  {{ activeReportCard.periode || (activeReportCard.semester === 'Gasal' ? 'Semester Gasal' : 'Semester Genap') }}
+                  {{ activeReportCard.periode || (activeReportCard.semester === 'Gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
                 </span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">
@@ -578,7 +623,7 @@ const removeExtracurricularRow = (index: number) => {
                     <div class="flex flex-col items-center gap-1.5">
                       <input
                         v-model.number="g.nilai_akhir"
-                        @input="g.predikat = calculatePredicate(g.nilai_akhir)"
+                        @input="handleGradeScoreInput(g)"
                         type="number"
                         min="0"
                         max="100"

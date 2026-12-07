@@ -560,7 +560,7 @@ onMounted(() => {
               :class="selectedSemester === 'Gasal' ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
             >
               <span>📘</span>
-              <span>Semester 1 (Gasal)</span>
+              <span>Semester 1 (Ganjil)</span>
             </button>
             <button
               type="button"
@@ -920,16 +920,16 @@ onMounted(() => {
                 </div>
               </th>
 
-              <!-- KOLOM KHUSUS WALI KELAS: PSAS, NR, PREDIKAT -->
-              <template v-if="isWaliKelas">
-                <!-- PSAS (PENILAIAN SUMATIF AKHIR SEMESTER) -->
-                <th class="py-3 px-2 text-center w-24 border-r border-slate-200 bg-sky-50 text-sky-950 font-black">
-                  <div class="inline-flex items-center justify-center gap-1">
-                    <span>PSAS</span>
-                    <InfoTooltip size="xs" text="Penilaian Sumatif Akhir Semester (diinput Wali Kelas)." />
-                  </div>
-                </th>
+              <!-- PSAS (PENILAIAN SUMATIF AKHIR SEMESTER) -->
+              <th class="py-3 px-2 text-center w-24 border-r border-slate-200 bg-sky-50 text-sky-950 font-black">
+                <div class="inline-flex items-center justify-center gap-1">
+                  <span>PSAS</span>
+                  <InfoTooltip size="xs" text="Penilaian Sumatif Akhir Semester (PSAS)." />
+                </div>
+              </th>
 
+              <!-- KOLOM KHUSUS WALI KELAS: NR, PREDIKAT -->
+              <template v-if="isWaliKelas">
                 <!-- NR (NILAI RAPOR OTOMATIS RUMUS) -->
                 <th class="py-3 px-2 text-center w-28 border-r border-slate-200 bg-emerald-50 text-emerald-950 font-black">
                   <div class="inline-flex items-center justify-center gap-1">
@@ -1020,21 +1020,27 @@ onMounted(() => {
                 </span>
               </td>
 
-              <!-- KOLOM WALI KELAS: PSAS, NR, PREDIKAT -->
-              <template v-if="isWaliKelas">
-                <!-- Nilai Sumatif Akhir Semester (PSAS) -->
-                <td class="py-2 px-2 text-center border-r border-slate-200 bg-sky-50/30">
-                  <input
-                    v-model.number="st.nilai_sas"
-                    @input="calculateStudentGrade(st)"
-                    type="number"
-                    min="0"
-                    max="100"
-                    class="w-16 text-center font-bold text-xs bg-white border border-slate-300 hover:border-sky-400 focus:border-sky-500 rounded-lg py-1 text-slate-900 focus:outline-none shadow-2xs transition-colors"
-                    placeholder="-"
-                  />
-                </td>
+              <!-- Nilai Sumatif Akhir Semester (PSAS) -->
+              <td class="py-2 px-2 text-center border-r border-slate-200 bg-sky-50/30">
+                <input
+                  v-model.number="st.nilai_sas"
+                  @input="calculateStudentGrade(st)"
+                  type="number"
+                  min="0"
+                  max="100"
+                  :disabled="isLockedForCurrentTeacher"
+                  class="w-16 text-center font-bold text-xs rounded-lg py-1 focus:outline-none shadow-2xs transition-colors"
+                  :class="[
+                    isLockedForCurrentTeacher
+                      ? 'bg-slate-100 text-slate-500 border border-slate-200 cursor-not-allowed'
+                      : 'bg-white border border-slate-300 hover:border-sky-400 focus:border-sky-500 text-slate-900'
+                  ]"
+                  placeholder="-"
+                />
+              </td>
 
+              <!-- KOLOM WALI KELAS: NR, PREDIKAT -->
+              <template v-if="isWaliKelas">
                 <!-- Nilai Rapor (NR = 3RUH + 2PSAS : 5) Otomatis -->
                 <td class="py-2 px-2 text-center border-r border-slate-200 bg-emerald-50/40">
                   <span
@@ -1090,7 +1096,7 @@ onMounted(() => {
           <span>Menampilkan <strong>{{ students.length }} Siswa</strong> di <strong>{{ currentClassName }}</strong></span>
           <span class="text-slate-300">&bull;</span>
           <span :class="selectedSemester === 'Gasal' ? 'text-blue-700 font-bold' : 'text-teal-700 font-bold'">
-            {{ selectedSemester === 'Gasal' ? '📘 Semester 1 (Gasal)' : '📗 Semester 2 (Genap)' }}
+            {{ selectedSemester === 'Gasal' ? '📘 Semester 1 (Ganjil)' : '📗 Semester 2 (Genap)' }}
           </span>
           <span class="text-slate-300">&bull;</span>
           <span>Mata Pelajaran: <strong>{{ selectedSubjectName }}</strong></span>

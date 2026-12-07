@@ -156,16 +156,16 @@ const saveQuickAttendance = async () => {
 const unifiedPeriodOptions = computed(() => {
   if (props.jenisRapor === 'kurikulum_merdeka') {
     return [
-      { label: 'Semester Gasal (1)', semester: 'Gasal', periode: 'Semester Gasal', value: 'Gasal|Semester Gasal' },
+      { label: 'Semester Ganjil (1)', semester: 'Gasal', periode: 'Semester Gasal', value: 'Gasal|Semester Gasal' },
       { label: 'Semester Genap (2)', semester: 'Genap', periode: 'Semester Genap', value: 'Genap|Semester Genap' },
     ];
   }
   return [
-    { label: 'Triwulan I (Semester Gasal)', semester: 'Gasal', periode: 'Triwulan I', value: 'Gasal|Triwulan I' },
-    { label: 'Triwulan II (Semester Gasal)', semester: 'Gasal', periode: 'Triwulan II', value: 'Gasal|Triwulan II' },
+    { label: 'Triwulan I (Semester Ganjil)', semester: 'Gasal', periode: 'Triwulan I', value: 'Gasal|Triwulan I' },
+    { label: 'Triwulan II (Semester Ganjil)', semester: 'Gasal', periode: 'Triwulan II', value: 'Gasal|Triwulan II' },
     { label: 'Triwulan III (Semester Genap)', semester: 'Genap', periode: 'Triwulan III', value: 'Genap|Triwulan III' },
     { label: 'Triwulan IV (Semester Genap)', semester: 'Genap', periode: 'Triwulan IV', value: 'Genap|Triwulan IV' },
-    { label: 'Semester Gasal (Rekap Gasal)', semester: 'Gasal', periode: 'Semester Gasal', value: 'Gasal|Semester Gasal' },
+    { label: 'Semester Ganjil (Rekap Ganjil)', semester: 'Gasal', periode: 'Semester Gasal', value: 'Gasal|Semester Gasal' },
     { label: 'Semester Genap (Rekap Genap)', semester: 'Genap', periode: 'Semester Genap', value: 'Genap|Semester Genap' },
   ];
 });
@@ -600,7 +600,7 @@ defineExpose({
           </label>
           <div class="h-[38px] flex items-center gap-2 bg-emerald-50 border border-emerald-200/80 rounded-xl px-3 text-xs font-bold text-emerald-900 shadow-xs">
             <span class="w-2 h-2 rounded-full bg-emerald-600 shrink-0"></span>
-            <span class="truncate">Triwulan 1 (Tengah Semester Gasal)</span>
+            <span class="truncate">Triwulan 1 (Tengah Semester Ganjil)</span>
           </div>
         </div>
 
@@ -610,7 +610,7 @@ defineExpose({
           </label>
           <div class="h-[38px] flex items-center gap-2 bg-blue-50 border border-blue-200/80 rounded-xl px-3 text-xs font-bold text-blue-900 shadow-xs">
             <span class="w-2 h-2 rounded-full bg-blue-600 shrink-0"></span>
-            <span class="truncate">Semester 1 (Akhir Semester Gasal)</span>
+            <span class="truncate">Semester 1 (Akhir Semester Ganjil)</span>
           </div>
         </div>
 
@@ -753,7 +753,7 @@ defineExpose({
               Rekapitulasi Kehadiran Siswa (Presensi)
             </h3>
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/80 text-amber-800 border border-amber-200">
-              Terhubung ke Rapor {{ selectedPeriode || (currentSubMenu === 'semester_2' ? 'Semester Genap' : currentSubMenu === 'semester_1' ? 'Semester Gasal' : currentSubMenu === 'triwulan_3' ? 'Triwulan 3' : 'Triwulan 1') }}
+              Terhubung ke Rapor {{ selectedPeriode || (currentSubMenu === 'semester_2' ? 'Semester Genap' : currentSubMenu === 'semester_1' ? 'Semester Ganjil' : currentSubMenu === 'triwulan_3' ? 'Triwulan 3' : 'Triwulan 1') }}
             </span>
           </div>
           <p class="text-xs text-slate-500 mt-0.5">
