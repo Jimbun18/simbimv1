@@ -9,7 +9,7 @@ export const getStorageUrl = (path: string | null | undefined): string => {
   if (path.startsWith('http://') || path.startsWith('https://')) return path;
 
   const cleanPath = path.startsWith('/') ? path.slice(1) : path;
-  const baseUrl = Capacitor.isNativePlatform() ? 'https://sdislambims.my.id' : '';
+  const baseUrl = Capacitor.isNativePlatform() ? 'https://sdislambims.sch.id' : '';
 
   if (cleanPath.startsWith('storage/')) {
     return `${baseUrl}/${cleanPath}`;

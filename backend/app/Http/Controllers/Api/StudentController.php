@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AcademicYear;
+use App\Models\Education;
+use App\Models\IncomeRange;
+use App\Models\Occupation;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\StudentStatusHistory;
@@ -622,9 +625,9 @@ class StudentController extends Controller
                 $ayah->update([
                     'nama_lengkap' => $request->input('nama_ayah'),
                     'nik' => $request->input('nik_ayah', $ayah->nik),
-                    'pekerjaan' => $request->input('pekerjaan_ayah', $ayah->pekerjaan),
-                    'pendidikan_terakhir' => $request->input('pendidikan_ayah', $ayah->pendidikan_terakhir),
-                    'penghasilan_bulanan' => $request->input('penghasilan_ayah', $ayah->penghasilan_bulanan),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_ayah'), $ayah->pekerjaan),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_ayah'), $ayah->pendidikan_terakhir),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_ayah'), $ayah->penghasilan_bulanan),
                     'no_hp' => $request->input('no_hp_ayah', $ayah->no_hp) ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_ayah', $ayah->no_whatsapp) ?: $phoneDefault,
                 ]);
@@ -633,9 +636,9 @@ class StudentController extends Controller
                     'hubungan' => 'ayah',
                     'nama_lengkap' => $request->input('nama_ayah'),
                     'nik' => $request->input('nik_ayah'),
-                    'pekerjaan' => $request->input('pekerjaan_ayah'),
-                    'pendidikan_terakhir' => $request->input('pendidikan_ayah'),
-                    'penghasilan_bulanan' => $request->input('penghasilan_ayah'),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_ayah')),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_ayah')),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_ayah')),
                     'no_hp' => $request->input('no_hp_ayah') ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_ayah') ?: $phoneDefault,
                     'alamat_jalan' => $student->alamat_jalan,
@@ -657,9 +660,9 @@ class StudentController extends Controller
                 $ibu->update([
                     'nama_lengkap' => $request->input('nama_ibu'),
                     'nik' => $request->input('nik_ibu', $ibu->nik),
-                    'pekerjaan' => $request->input('pekerjaan_ibu', $ibu->pekerjaan),
-                    'pendidikan_terakhir' => $request->input('pendidikan_ibu', $ibu->pendidikan_terakhir),
-                    'penghasilan_bulanan' => $request->input('penghasilan_ibu', $ibu->penghasilan_bulanan),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_ibu'), $ibu->pekerjaan),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_ibu'), $ibu->pendidikan_terakhir),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_ibu'), $ibu->penghasilan_bulanan),
                     'no_hp' => $request->input('no_hp_ibu', $ibu->no_hp) ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_ibu', $ibu->no_whatsapp) ?: $phoneDefault,
                 ]);
@@ -668,9 +671,9 @@ class StudentController extends Controller
                     'hubungan' => 'ibu',
                     'nama_lengkap' => $request->input('nama_ibu'),
                     'nik' => $request->input('nik_ibu'),
-                    'pekerjaan' => $request->input('pekerjaan_ibu'),
-                    'pendidikan_terakhir' => $request->input('pendidikan_ibu'),
-                    'penghasilan_bulanan' => $request->input('penghasilan_ibu'),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_ibu')),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_ibu')),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_ibu')),
                     'no_hp' => $request->input('no_hp_ibu') ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_ibu') ?: $phoneDefault,
                     'alamat_jalan' => $student->alamat_jalan,
@@ -692,9 +695,9 @@ class StudentController extends Controller
                 $wali->update([
                     'nama_lengkap' => $request->input('nama_wali'),
                     'nik' => $request->input('nik_wali', $wali->nik),
-                    'pekerjaan' => $request->input('pekerjaan_wali', $wali->pekerjaan),
-                    'pendidikan_terakhir' => $request->input('pendidikan_wali', $wali->pendidikan_terakhir),
-                    'penghasilan_bulanan' => $request->input('penghasilan_wali', $wali->penghasilan_bulanan),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_wali'), $wali->pekerjaan),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_wali'), $wali->pendidikan_terakhir),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_wali'), $wali->penghasilan_bulanan),
                     'no_hp' => $request->input('no_hp_wali', $wali->no_hp) ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_wali', $wali->no_whatsapp) ?: $phoneDefault,
                 ]);
@@ -703,9 +706,9 @@ class StudentController extends Controller
                     'hubungan' => 'wali',
                     'nama_lengkap' => $request->input('nama_wali'),
                     'nik' => $request->input('nik_wali'),
-                    'pekerjaan' => $request->input('pekerjaan_wali'),
-                    'pendidikan_terakhir' => $request->input('pendidikan_wali'),
-                    'penghasilan_bulanan' => $request->input('penghasilan_wali'),
+                    'pekerjaan' => $this->resolveRefId(Occupation::class, $request->input('pekerjaan_wali')),
+                    'pendidikan_terakhir' => $this->resolveRefId(Education::class, $request->input('pendidikan_wali')),
+                    'penghasilan_bulanan' => $this->resolveRefId(IncomeRange::class, $request->input('penghasilan_wali')),
                     'no_hp' => $request->input('no_hp_wali') ?: $phoneDefault,
                     'no_whatsapp' => $request->input('no_hp_wali') ?: $phoneDefault,
                     'alamat_jalan' => $student->alamat_jalan,
@@ -719,6 +722,27 @@ class StudentController extends Controller
                 ]);
             }
         }
+    }
+
+    private function resolveRefId(string $modelClass, mixed $value, ?int $fallback = null): ?int
+    {
+        if ($value === null || $value === '') {
+            return $fallback;
+        }
+        if (is_numeric($value)) {
+            return (int) $value;
+        }
+        $name = trim((string) $value);
+        $id = $modelClass::where('nama', $name)->value('id')
+            ?? $modelClass::where('nama', 'like', '%' . $name . '%')->value('id');
+        if ($id) {
+            return (int) $id;
+        }
+
+        return $modelClass::create([
+            'nama' => $name,
+            'urutan' => ($modelClass::max('urutan') ?? 0) + 1,
+        ])->id;
     }
 
     private function formatSensitiveFields(Student $student, User $currentUser): Student
