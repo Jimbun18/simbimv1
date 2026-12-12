@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AcademicYearController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AnnouncementController;
+use App\Http\Controllers\Api\AksiAssessmentController;
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
@@ -404,6 +405,14 @@ Route::prefix('v1')->group(function () {
             Route::post('/{id}/validate', [ReportCardController::class, 'validateReportCard']);
             Route::post('/{id}/request-revision', [ReportCardController::class, 'requestRevision']);
             Route::get('/student/{studentId}/history', [ReportCardController::class, 'studentHistory']);
+        });
+
+        // Rapor AKSI (Assessment Kompetensi Siswa)
+        Route::middleware('role:kepala_sekolah,staf_admin,guru,pengawas')->prefix('aksi-assessments')->group(function () {
+            Route::get('/', [AksiAssessmentController::class, 'index']);
+            Route::post('/batch', [AksiAssessmentController::class, 'saveBatch']);
+            Route::get('/export', [AksiAssessmentController::class, 'exportExcel']);
+            Route::post('/import', [AksiAssessmentController::class, 'importExcel']);
         });
     });
 });

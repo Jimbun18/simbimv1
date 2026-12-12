@@ -294,7 +294,7 @@ defineExpose({
                 class="flex items-center justify-between p-2 rounded-xl text-xs bg-slate-50 border border-slate-100"
               >
                 <div>
-                  <span class="font-bold uppercase text-slate-800">Semester {{ sem.semester }}</span>
+                  <span class="font-bold uppercase text-slate-800">Semester {{ sem.semester?.toLowerCase() === 'gasal' ? 'Ganjil' : sem.semester }}</span>
                   <span
                     class="ml-2 px-1.5 py-0.2 rounded text-[10px] font-bold capitalize"
                     :class="sem.status === 'aktif' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'"

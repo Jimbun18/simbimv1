@@ -59,6 +59,8 @@ class Student extends Model
         'class_id',
         'status',
         'foto_path',
+        'kartu_keluarga_path',
+        'akta_kelahiran_path',
         'dusun',
         'telepon',
         'skhun',

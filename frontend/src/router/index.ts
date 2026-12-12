@@ -190,6 +190,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
   },
   {
+    path: '/rapor-aksi',
+    name: 'rapor-aksi',
+    component: () => import('../views/RaporAksiView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
+  },
+  {
     path: '/observations',
     name: 'observations',
     component: () => import('../views/ObservationNotesView.vue'),

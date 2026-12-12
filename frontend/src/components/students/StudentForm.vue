@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch } from 'vue';
 import api from '../../services/api';
 import { showSuccess, showError, confirmAction } from '../../services/swal';
 import { toInputDate } from '../../utils/date';
+import { getStorageUrl } from '../../utils/storage';
 
 const props = defineProps<{
   initialStudent?: any;
@@ -31,6 +32,17 @@ const photoFile = ref<File | null>(null);
 const photoPreview = ref<string>('');
 const isPhotoRemoved = ref(false);
 const deletingPhoto = ref(false);
+
+// Document Upload State (KK & Akta Lahir)
+const kkInputRef = ref<HTMLInputElement | null>(null);
+const kkFile = ref<File | null>(null);
+const kkExistingUrl = ref<string>('');
+const isKkRemoved = ref(false);
+
+const aktaInputRef = ref<HTMLInputElement | null>(null);
+const aktaFile = ref<File | null>(null);
+const aktaExistingUrl = ref<string>('');
+const isAktaRemoved = ref(false);
 
 const getPhotoUrl = (url?: string, path?: string) => {
   if (url) return url;
@@ -96,6 +108,40 @@ const clearPhoto = async () => {
   photoPreview.value = '';
   isPhotoRemoved.value = true;
   if (fileInputRef.value) fileInputRef.value.value = '';
+};
+
+const handleDocumentChange = (type: 'kk' | 'akta', event: Event) => {
+  const target = event.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+
+  if (file.size > 5 * 1024 * 1024) {
+    showError('File Terlalu Besar', null, 'Ukuran dokumen maksimal 5 MB.');
+    target.value = '';
+    return;
+  }
+
+  if (type === 'kk') {
+    kkFile.value = file;
+    isKkRemoved.value = false;
+  } else {
+    aktaFile.value = file;
+    isAktaRemoved.value = false;
+  }
+};
+
+const clearDocument = (type: 'kk' | 'akta') => {
+  if (type === 'kk') {
+    kkFile.value = null;
+    kkExistingUrl.value = '';
+    isKkRemoved.value = true;
+    if (kkInputRef.value) kkInputRef.value.value = '';
+  } else {
+    aktaFile.value = null;
+    aktaExistingUrl.value = '';
+    isAktaRemoved.value = true;
+    if (aktaInputRef.value) aktaInputRef.value.value = '';
+  }
 };
 
 // Form State with all 66 Dapodik columns
@@ -277,6 +323,16 @@ const initForm = async () => {
   isPhotoRemoved.value = false;
   if (fileInputRef.value) fileInputRef.value.value = '';
 
+  kkFile.value = null;
+  kkExistingUrl.value = s.kartu_keluarga_path ? getStorageUrl(s.kartu_keluarga_path) : '';
+  isKkRemoved.value = false;
+  if (kkInputRef.value) kkInputRef.value.value = '';
+
+  aktaFile.value = null;
+  aktaExistingUrl.value = s.akta_kelahiran_path ? getStorageUrl(s.akta_kelahiran_path) : '';
+  isAktaRemoved.value = false;
+  if (aktaInputRef.value) aktaInputRef.value.value = '';
+
   form.value = {
     nis: s.nis || '',
     nisn: s.nisn || '',
@@ -404,6 +460,18 @@ const submitForm = async () => {
     } else if (isPhotoRemoved.value) {
       formData.append('hapus_foto', '1');
       formData.append('remove_photo', '1');
+    }
+
+    if (kkFile.value) {
+      formData.append('kartu_keluarga', kkFile.value);
+    } else if (isKkRemoved.value) {
+      formData.append('hapus_kartu_keluarga', '1');
+    }
+
+    if (aktaFile.value) {
+      formData.append('akta_kelahiran', aktaFile.value);
+    } else if (isAktaRemoved.value) {
+      formData.append('hapus_akta_kelahiran', '1');
     }
 
     if (isEditing.value && editingId.value) {
@@ -760,6 +828,77 @@ onMounted(async () => {
                 placeholder="Contoh: 3302-LT-..."
                 class="w-full border border-gray-200 rounded-xl p-2.5 text-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition"
               />
+            </div>
+          </div>
+
+          <!-- Upload Berkas Kependudukan: KK & Akta Lahir -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <!-- Kartu Keluarga (KK) -->
+            <div class="bg-gray-50/70 border border-gray-200 rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="font-semibold text-gray-700 text-xs">Berkas Kartu Keluarga (KK)</label>
+                <span class="text-[10px] text-gray-400">JPG, PNG, PDF • Maks 5MB</span>
+              </div>
+              <input
+                ref="kkInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                @change="handleDocumentChange('kk', $event)"
+                class="block w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+              />
+              <div v-if="kkFile || kkExistingUrl" class="flex items-center justify-between gap-2 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs">
+                <span class="truncate text-emerald-700 font-medium">
+                  {{ kkFile ? kkFile.name : 'Berkas KK tersimpan' }}
+                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <a
+                    v-if="!kkFile && kkExistingUrl"
+                    :href="kkExistingUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-sky-600 hover:text-sky-700 font-semibold hover:underline"
+                  >Lihat</a>
+                  <button
+                    type="button"
+                    @click="clearDocument('kk')"
+                    class="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                  >Hapus</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Akta Kelahiran -->
+            <div class="bg-gray-50/70 border border-gray-200 rounded-2xl p-3.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="font-semibold text-gray-700 text-xs">Berkas Akta Kelahiran</label>
+                <span class="text-[10px] text-gray-400">JPG, PNG, PDF • Maks 5MB</span>
+              </div>
+              <input
+                ref="aktaInputRef"
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                @change="handleDocumentChange('akta', $event)"
+                class="block w-full text-xs text-gray-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer"
+              />
+              <div v-if="aktaFile || aktaExistingUrl" class="flex items-center justify-between gap-2 bg-white border border-gray-200 rounded-xl px-3 py-1.5 text-xs">
+                <span class="truncate text-emerald-700 font-medium">
+                  {{ aktaFile ? aktaFile.name : 'Berkas Akta tersimpan' }}
+                </span>
+                <div class="flex items-center gap-2 shrink-0">
+                  <a
+                    v-if="!aktaFile && aktaExistingUrl"
+                    :href="aktaExistingUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-sky-600 hover:text-sky-700 font-semibold hover:underline"
+                  >Lihat</a>
+                  <button
+                    type="button"
+                    @click="clearDocument('akta')"
+                    class="text-rose-600 hover:text-rose-700 font-semibold cursor-pointer"
+                  >Hapus</button>
+                </div>
+              </div>
             </div>
           </div>
 

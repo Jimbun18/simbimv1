@@ -442,6 +442,8 @@ class PpdbController extends Controller
                     'class_id' => $classId,
                     'status' => 'aktif',
                     'foto_path' => $registration->pas_foto_path,
+                    'kartu_keluarga_path' => $registration->kartu_keluarga_path,
+                    'akta_kelahiran_path' => $registration->akta_kelahiran_path,
                     'catatan' => "Siswa diterima dari PPDB Online: {$registration->nomor_pendaftaran} ({$registration->gelombang} - Jenjang {$registration->jenjang})",
                     'created_by' => auth()->id(),
                 ]);
@@ -452,6 +454,8 @@ class PpdbController extends Controller
                     'status' => 'aktif',
                     'class_id' => $student->class_id ?: $classId,
                     'foto_path' => $student->foto_path ?: $registration->pas_foto_path,
+                    'kartu_keluarga_path' => $student->kartu_keluarga_path ?: $registration->kartu_keluarga_path,
+                    'akta_kelahiran_path' => $student->akta_kelahiran_path ?: $registration->akta_kelahiran_path,
                     'alamat_jalan' => $registration->alamat_lengkap,
                 ]);
 

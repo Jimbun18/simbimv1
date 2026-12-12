@@ -547,7 +547,7 @@ const removeExtracurricularRow = (index: number) => {
                 <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider"
                   :class="activeReportCard.semester === 'Gasal' ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-teal-100 text-teal-800 border border-teal-200'"
                 >
-                  {{ activeReportCard.periode || (activeReportCard.semester === 'Gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
+                  {{ activeReportCard.periode ? activeReportCard.periode.replace(/Gasal/gi, 'Ganjil') : (activeReportCard.semester === 'Gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
                 </span>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">

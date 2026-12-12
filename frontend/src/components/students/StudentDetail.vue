@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue';
 import api from '../../services/api';
 import { useAuthStore } from '../../stores/auth';
 import { formatDateIndo } from '../../utils/date';
+import { getStorageUrl } from '../../utils/storage';
 
 const props = defineProps<{
   student: any;
@@ -349,6 +350,53 @@ onMounted(() => {
           <div class="bg-gray-50/70 p-4 rounded-2xl border border-gray-100">
             <span class="text-gray-400 block text-[10px] uppercase font-semibold">Kebutuhan Khusus</span>
             <div class="text-gray-800 font-medium mt-1">{{ selectedStudent.kebutuhan_khusus || 'Tidak ada / Normal' }}</div>
+          </div>
+
+          <!-- Berkas Kependudukan (KK & Akta Lahir) -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-gray-50/70 p-4 rounded-2xl border border-gray-100 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-gray-400 block text-[10px] uppercase font-semibold">Berkas Kartu Keluarga (KK)</span>
+                <div class="text-xs font-semibold mt-1" :class="selectedStudent.kartu_keluarga_path ? 'text-emerald-700' : 'text-gray-400'">
+                  {{ selectedStudent.kartu_keluarga_path ? 'Berkas tersedia' : 'Belum diunggah' }}
+                </div>
+              </div>
+              <div v-if="selectedStudent.kartu_keluarga_path" class="flex items-center gap-2 shrink-0">
+                <a
+                  :href="getStorageUrl(selectedStudent.kartu_keluarga_path)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-sky-300 text-sky-700 text-xs font-bold transition-colors"
+                >Lihat</a>
+                <a
+                  :href="getStorageUrl(selectedStudent.kartu_keluarga_path)"
+                  download
+                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                >Download</a>
+              </div>
+            </div>
+
+            <div class="bg-gray-50/70 p-4 rounded-2xl border border-gray-100 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-gray-400 block text-[10px] uppercase font-semibold">Berkas Akta Kelahiran</span>
+                <div class="text-xs font-semibold mt-1" :class="selectedStudent.akta_kelahiran_path ? 'text-emerald-700' : 'text-gray-400'">
+                  {{ selectedStudent.akta_kelahiran_path ? 'Berkas tersedia' : 'Belum diunggah' }}
+                </div>
+              </div>
+              <div v-if="selectedStudent.akta_kelahiran_path" class="flex items-center gap-2 shrink-0">
+                <a
+                  :href="getStorageUrl(selectedStudent.akta_kelahiran_path)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="px-3 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-sky-300 text-sky-700 text-xs font-bold transition-colors"
+                >Lihat</a>
+                <a
+                  :href="getStorageUrl(selectedStudent.akta_kelahiran_path)"
+                  download
+                  class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+                >Download</a>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -853,7 +901,7 @@ onMounted(() => {
                       </div>
 
                       <div class="text-xs font-black text-slate-800">
-                        {{ rc.periode || (rc.semester === 'gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
+                        {{ rc.periode ? rc.periode.replace(/Gasal/gi, 'Ganjil') : (rc.semester?.toLowerCase() === 'gasal' ? 'Semester Ganjil' : 'Semester Genap') }}
                       </div>
                       <div class="text-[11px] text-slate-500 mt-0.5">
                         Fase {{ rc.fase || 'A' }} • {{ rc.grades_count || 0 }} Nilai Aspek/Mapel

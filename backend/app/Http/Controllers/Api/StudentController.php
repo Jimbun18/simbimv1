@@ -187,12 +187,14 @@ class StudentController extends Controller
             'current_class_id' => ['nullable', 'exists:classes,id'],
             'status' => ['sometimes', 'in:aktif,lulus,mutasi_keluar,drop_out,meninggal'],
             'foto' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
+            'kartu_keluarga' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,pdf', 'max:5120'],
+            'akta_kelahiran' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,pdf', 'max:5120'],
         ], [
             'required' => ':attribute wajib diisi.',
             'unique' => ':attribute sudah terdaftar di sistem. Silakan periksa kembali atau gunakan data lain.',
             'date' => ':attribute harus berupa format tanggal yang valid.',
             'before' => ':attribute harus sebelum hari ini.',
-            'mimes' => ':attribute harus berupa file foto berformat JPG, JPEG, PNG, atau WebP.',
+            'mimes' => ':attribute harus berupa file berformat yang sesuai (JPG, JPEG, PNG, WebP, atau PDF untuk dokumen).',
             'max.file' => 'Ukuran :attribute tidak boleh lebih dari :max KB.',
             'max.string' => ':attribute tidak boleh lebih dari :max karakter.',
             'size' => ':attribute harus tepat :size digit.',
@@ -217,6 +219,8 @@ class StudentController extends Controller
             'class_id' => 'Rombel Kelas',
             'status' => 'Status Kesiswaan',
             'foto' => 'File Pas Foto',
+            'kartu_keluarga' => 'File Kartu Keluarga (KK)',
+            'akta_kelahiran' => 'File Akta Kelahiran',
         ]);
 
         if ($request->hasFile('foto')) {
@@ -225,7 +229,13 @@ class StudentController extends Controller
                 'students'
             );
         }
-        unset($validated['foto']);
+        if ($request->hasFile('kartu_keluarga')) {
+            $validated['kartu_keluarga_path'] = $request->file('kartu_keluarga')->store('students/documents', 'public');
+        }
+        if ($request->hasFile('akta_kelahiran')) {
+            $validated['akta_kelahiran_path'] = $request->file('akta_kelahiran')->store('students/documents', 'public');
+        }
+        unset($validated['foto'], $validated['kartu_keluarga'], $validated['akta_kelahiran']);
 
         $classId = $validated['class_id'] ?? $validated['current_class_id'] ?? null;
         $validated['class_id'] = $classId;
@@ -373,12 +383,14 @@ class StudentController extends Controller
             'tahun_masuk' => ['nullable', 'integer'],
             'status' => ['sometimes', 'in:aktif,lulus,mutasi_keluar,drop_out,meninggal'],
             'foto' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
+            'kartu_keluarga' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,pdf', 'max:5120'],
+            'akta_kelahiran' => ['nullable', 'file', 'mimes:jpeg,jpg,png,webp,pdf', 'max:5120'],
         ], [
             'required' => ':attribute wajib diisi.',
             'unique' => ':attribute sudah terdaftar di sistem. Silakan periksa kembali atau gunakan data lain.',
             'date' => ':attribute harus berupa format tanggal yang valid.',
             'before' => ':attribute harus sebelum hari ini.',
-            'mimes' => ':attribute harus berupa file foto berformat JPG, JPEG, PNG, atau WebP.',
+            'mimes' => ':attribute harus berupa file berformat yang sesuai (JPG, JPEG, PNG, WebP, atau PDF untuk dokumen).',
             'max.file' => 'Ukuran :attribute tidak boleh lebih dari :max KB.',
             'max.string' => ':attribute tidak boleh lebih dari :max karakter.',
             'size' => ':attribute harus tepat :size digit.',
@@ -403,6 +415,8 @@ class StudentController extends Controller
             'class_id' => 'Rombel Kelas',
             'status' => 'Status Kesiswaan',
             'foto' => 'File Pas Foto',
+            'kartu_keluarga' => 'File Kartu Keluarga (KK)',
+            'akta_kelahiran' => 'File Akta Kelahiran',
         ]);
 
         if ($request->boolean('hapus_foto') || $request->boolean('remove_photo')) {
@@ -419,7 +433,40 @@ class StudentController extends Controller
                 'students'
             );
         }
-        unset($validated['foto'], $validated['hapus_foto'], $validated['remove_photo']);
+
+        if ($request->boolean('hapus_kartu_keluarga')) {
+            if ($student->kartu_keluarga_path && Storage::disk('public')->exists($student->kartu_keluarga_path)) {
+                Storage::disk('public')->delete($student->kartu_keluarga_path);
+            }
+            $validated['kartu_keluarga_path'] = null;
+        } elseif ($request->hasFile('kartu_keluarga')) {
+            if ($student->kartu_keluarga_path && Storage::disk('public')->exists($student->kartu_keluarga_path)) {
+                Storage::disk('public')->delete($student->kartu_keluarga_path);
+            }
+            $validated['kartu_keluarga_path'] = $request->file('kartu_keluarga')->store('students/documents', 'public');
+        }
+
+        if ($request->boolean('hapus_akta_kelahiran')) {
+            if ($student->akta_kelahiran_path && Storage::disk('public')->exists($student->akta_kelahiran_path)) {
+                Storage::disk('public')->delete($student->akta_kelahiran_path);
+            }
+            $validated['akta_kelahiran_path'] = null;
+        } elseif ($request->hasFile('akta_kelahiran')) {
+            if ($student->akta_kelahiran_path && Storage::disk('public')->exists($student->akta_kelahiran_path)) {
+                Storage::disk('public')->delete($student->akta_kelahiran_path);
+            }
+            $validated['akta_kelahiran_path'] = $request->file('akta_kelahiran')->store('students/documents', 'public');
+        }
+
+        unset(
+            $validated['foto'],
+            $validated['hapus_foto'],
+            $validated['remove_photo'],
+            $validated['kartu_keluarga'],
+            $validated['hapus_kartu_keluarga'],
+            $validated['akta_kelahiran'],
+            $validated['hapus_akta_kelahiran']
+        );
 
         if (array_key_exists('current_class_id', $validated)) {
             $validated['class_id'] = $validated['current_class_id'];

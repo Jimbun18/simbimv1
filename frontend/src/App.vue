@@ -885,6 +885,23 @@ const handleLogout = async () => {
                 </div>
               </div>
 
+              <!-- Rapor AKSI -->
+              <router-link
+                v-if="auth.canMonitor || auth.isWaliKelas"
+                to="/rapor-aksi"
+                class="flex items-center gap-3 rounded-xl font-medium transition-all group mb-0.5"
+                :class="[
+                  isSidebarOpen ? 'px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
+                  route.path === '/rapor-aksi' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
+                ]"
+                title="Rapor AKSI"
+              >
+                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span v-show="isSidebarOpen" class="truncate">Rapor AKSI</span>
+              </router-link>
+
               <!-- Catatan Observasi Siswa (Bisa diakses Semua Guru) -->
               <router-link
                 v-if="auth.isGuru || auth.isAdmin"
@@ -1907,6 +1924,20 @@ const handleLogout = async () => {
                         </router-link>
                       </div>
                     </div>
+
+                    <!-- Rapor AKSI (Mobile) -->
+                    <router-link
+                      v-if="auth.canMonitor || auth.isWaliKelas"
+                      to="/rapor-aksi"
+                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium"
+                      :class="route.path === '/rapor-aksi' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                      @click="isMobileDrawerOpen = false"
+                    >
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span>Rapor AKSI</span>
+                    </router-link>
 
                     <!-- Catatan Observasi Siswa (Mobile) -->
                     <router-link
