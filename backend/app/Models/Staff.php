@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\NameFormatter;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -40,6 +42,14 @@ class Staff extends Model
         'created_by',
         'updated_by',
     ];
+
+    protected function namaLengkap(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => NameFormatter::titleCase($value),
+            set: fn (?string $value) => NameFormatter::titleCase($value),
+        );
+    }
 
     protected function casts(): array
     {

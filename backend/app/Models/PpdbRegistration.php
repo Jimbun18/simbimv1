@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\NameFormatter;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +14,22 @@ class PpdbRegistration extends Model
     use HasFactory, SoftDeletes;
 
     protected $table = 'ppdb_registrations';
+
+    protected function namaLengkap(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => NameFormatter::titleCase($value),
+            set: fn (?string $value) => NameFormatter::titleCase($value),
+        );
+    }
+
+    protected function namaPanggilan(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => NameFormatter::titleCase($value),
+            set: fn (?string $value) => NameFormatter::titleCase($value),
+        );
+    }
 
     protected $fillable = [
         'nomor_pendaftaran',

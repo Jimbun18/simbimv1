@@ -393,6 +393,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/student', [ReportCardController::class, 'getOrCreateForStudent']);
             Route::get('/class-grade-book', [ReportCardController::class, 'getClassGradeBook']);
             Route::post('/class-grade-book', [ReportCardController::class, 'saveClassGradeBook']);
+            Route::get('/class-grade-book/export', [ReportCardController::class, 'exportClassGradeBook']);
+            Route::post('/class-grade-book/import', [ReportCardController::class, 'importClassGradeBook']);
             Route::get('/export-excel', [ReportCardController::class, 'exportExcel']);
             Route::post('/import-excel', [ReportCardController::class, 'importExcel']);
             Route::post('/submit-class', [ReportCardController::class, 'submitClassForValidation']);

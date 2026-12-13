@@ -53,6 +53,9 @@ const students = ref<any[]>([]);
 const rawStudentsData = ref<any[]>([]);
 const loading = ref(false);
 const saving = ref(false);
+const exporting = ref(false);
+const importing = ref(false);
+const importInputRef = ref<HTMLInputElement | null>(null);
 const notification = ref<{ message: string; type: 'success' | 'error' | 'warning' } | null>(null);
 
 const showNotification = (message: string, type: 'success' | 'error' | 'warning' = 'success') => {
@@ -341,7 +344,7 @@ const removeUHColumn = () => {
 };
 
 // Save Grade Book to Database (save_draft | submit_to_homeroom | reopen)
-const saveGradeBook = async (action: 'save_draft' | 'submit_to_homeroom' | 'reopen' = 'save_draft') => {
+const saveGradeBook = async (action: 'save_draft' | 'submit_to_homeroom' | 'reopen' = 'save_draft', silent = false) => {
   if (!selectedClassId.value) return;
 
   if (action === 'submit_to_homeroom') {
@@ -384,13 +387,91 @@ const saveGradeBook = async (action: 'save_draft' | 'submit_to_homeroom' | 'reop
 
     const res = await api.post('/report-cards/class-grade-book', payload);
     if (res.data.success) {
-      showNotification(res.data.message, action === 'reopen' ? 'warning' : 'success');
+      if (!silent) {
+        showNotification(res.data.message, action === 'reopen' ? 'warning' : 'success');
+      }
       await loadGradeBook();
     }
   } catch (err: any) {
-    showNotification(err.response?.data?.message || 'Gagal menyimpan nilai: ' + err.message, 'error');
+    if (!silent) {
+      showNotification(err.response?.data?.message || 'Gagal menyimpan nilai: ' + err.message, 'error');
+    }
   } finally {
     saving.value = false;
+  }
+};
+
+const handleExportExcel = async () => {
+  if (!selectedClassId.value || !selectedSubjectName.value) return;
+  exporting.value = true;
+  try {
+    const res = await api.get('/report-cards/class-grade-book/export', {
+      params: {
+        class_id: selectedClassId.value,
+        academic_year_id: selectedAcademicYearId.value || undefined,
+        semester: selectedSemester.value,
+        subject_name: selectedSubjectName.value,
+      },
+      responseType: 'blob',
+    });
+
+    const blob = new Blob([res.data], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    const safeClass = (currentClass.value?.nama_kelas || 'Kelas').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const safeSubject = selectedSubjectName.value.replace(/[^a-zA-Z0-9_-]/g, '_');
+    link.setAttribute('download', `Buku_Nilai_${safeClass}_${safeSubject}_${selectedSemester.value}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+    showNotification('Template / data Buku Nilai berhasil diexport.', 'success');
+  } catch (err: any) {
+    showNotification(err.response?.data?.message || 'Gagal mengexport Buku Nilai.', 'error');
+  } finally {
+    exporting.value = false;
+  }
+};
+
+const triggerImportExcel = () => {
+  importInputRef.value?.click();
+};
+
+const handleImportFile = async (event: Event) => {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || !selectedClassId.value || !selectedSubjectName.value) return;
+
+  importing.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('class_id', String(selectedClassId.value));
+    if (selectedAcademicYearId.value) {
+      formData.append('academic_year_id', String(selectedAcademicYearId.value));
+    }
+    formData.append('semester', selectedSemester.value);
+    formData.append('subject_name', selectedSubjectName.value);
+
+    const res = await api.post('/report-cards/class-grade-book/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+
+    if (res.data.success) {
+      await loadGradeBook();
+      if (!isLockedForCurrentTeacher.value && students.value.some((st) => st.capaian_kompetensi && st.capaian_kompetensi.trim() !== '')) {
+        await saveGradeBook('save_draft', true);
+      }
+      showNotification(res.data.message || 'Import Excel Buku Nilai berhasil.', 'success');
+    }
+  } catch (err: any) {
+    showNotification(err.response?.data?.message || 'Gagal mengimport file Excel.', 'error');
+  } finally {
+    importing.value = false;
   }
 };
 
@@ -640,6 +721,37 @@ onMounted(() => {
 
         <!-- SAVE & SUBMISSION BUTTONS -->
         <div class="flex items-center gap-2 flex-wrap shrink-0 self-end sm:self-auto">
+          <input
+            ref="importInputRef"
+            type="file"
+            accept=".xlsx,.xls"
+            class="hidden"
+            @change="handleImportFile"
+          />
+
+          <button
+            type="button"
+            @click="handleExportExcel"
+            :disabled="exporting || importing || loading || students.length === 0"
+            class="px-3.5 py-2.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+            title="Download template / data Buku Nilai mapel ini dalam format Excel"
+          >
+            <span>📥</span>
+            <span>{{ exporting ? 'Mengexport...' : 'Export Excel / Template' }}</span>
+          </button>
+
+          <button
+            v-if="!isLockedForCurrentTeacher && !auth.isReadOnly"
+            type="button"
+            @click="triggerImportExcel"
+            :disabled="importing || exporting || saving || loading || students.length === 0"
+            class="px-3.5 py-2.5 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+            title="Import nilai dari file Excel (.xlsx / .xls)"
+          >
+            <span>📤</span>
+            <span>{{ importing ? 'Mengimport...' : 'Import Excel' }}</span>
+          </button>
+
           <!-- Buka Kunci / Minta Revisi (Hanya untuk Wali Kelas / Admin saat nilai berstatus submitted) -->
           <button
             v-if="isWaliKelas && currentSubjectSubmission?.status === 'submitted'"

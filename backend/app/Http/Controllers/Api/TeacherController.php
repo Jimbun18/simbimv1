@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\ActivityLogService;
 use App\Services\Export\MasterDataExportService;
 use App\Services\PhotoCompressionService;
+use App\Support\NameFormatter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -175,7 +176,7 @@ class TeacherController extends Controller
                 $username = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['nip'] ?? $validated['nik']));
                 
                 $user = User::create([
-                    'nama' => $validated['nama_lengkap'],
+                    'nama' => NameFormatter::titleCase($validated['nama_lengkap']),
                     'username' => $username,
                     'email' => $validated['email'] ?? null,
                     'no_hp' => $validated['no_hp'],

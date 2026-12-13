@@ -22,6 +22,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -2540,6 +2543,389 @@ class ReportCardController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Gagal menyimpan catatan nilai: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Export Buku Nilai kelas per mata pelajaran ke Excel (.xlsx) sekaligus sebagai template import.
+     */
+    public function exportClassGradeBook(Request $request): StreamedResponse
+    {
+        $validated = $request->validate([
+            'class_id' => ['required', 'exists:classes,id'],
+            'academic_year_id' => ['nullable', 'exists:academic_years,id'],
+            'semester' => ['nullable', 'string', 'in:Gasal,Genap,1,2'],
+            'subject_name' => ['required', 'string', 'max:150'],
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $this->authorizeGradeBookAccess($request, $classId);
+
+        $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
+        $semester = in_array($validated['semester'] ?? 'Gasal', ['2', 'Genap'], true) ? 'Genap' : 'Gasal';
+        $semLabel = $semester === 'Gasal' ? 'Ganjil' : 'Genap';
+        $subjectName = $validated['subject_name'];
+
+        $schoolClass = SchoolClass::findOrFail($classId);
+        $academicYear = AcademicYear::find($academicYearId);
+
+        $students = Student::where('class_id', $classId)
+            ->where('status', 'aktif')
+            ->orderBy('nama_lengkap', 'asc')
+            ->get(['id', 'nis', 'nisn', 'nama_lengkap']);
+
+        $reportCards = ReportCard::whereIn('student_id', $students->pluck('id'))
+            ->where('academic_year_id', $academicYearId)
+            ->where('semester', $semester)
+            ->where('jenis_rapor', 'kurikulum_merdeka')
+            ->with(['grades' => fn($q) => $q->where('nama_mapel', $subjectName)])
+            ->get()
+            ->keyBy('student_id');
+
+        $maxUh = 3;
+        foreach ($students as $st) {
+            $grade = $reportCards->get($st->id)?->grades?->first();
+            if ($grade && is_array($grade->nilai_uh)) {
+                $maxUh = max($maxUh, count($grade->nilai_uh));
+            }
+        }
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Buku Nilai');
+
+        $sheet->setCellValue('A1', 'BUKU NILAI SISWA - SDI BINA INSAN MANDIRI PURWOKERTO');
+        $sheet->setCellValue('A2', 'Kelas: ' . ($schoolClass->nama ?? '-') . ' | Tahun Ajaran: ' . ($academicYear?->nama ?? '-') . ' | Semester: ' . $semLabel);
+        $sheet->setCellValue('A3', 'Mata Pelajaran: ' . $subjectName);
+        $sheet->getStyle('A1:A3')->getFont()->setBold(true);
+        $sheet->getStyle('A1')->getFont()->setSize(12);
+
+        $headerRow = 5;
+        $headers = ['No', 'NIS / NISN', 'Nama Siswa'];
+        for ($u = 1; $u <= $maxUh; $u++) {
+            $headers[] = "UH {$u}";
+        }
+        $headers[] = 'PSTS';
+        $headers[] = 'RUH';
+        $headers[] = 'PSAS';
+        $headers[] = 'NR';
+        $headers[] = 'Predikat';
+        $headers[] = 'Capaian Kompetensi';
+
+        foreach ($headers as $idx => $hText) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($idx + 1);
+            $sheet->setCellValue("{$colLetter}{$headerRow}", $hText);
+        }
+
+        $lastColLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($headers));
+        $sheet->getStyle("A{$headerRow}:{$lastColLetter}{$headerRow}")->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D1FAE5']],
+            'borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]],
+        ]);
+
+        $uhStartCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(4);
+        $pstsColIdx = 4 + $maxUh;
+        $pstsCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx);
+        $ruhCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx + 1);
+        $psasCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx + 2);
+        $nrCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx + 3);
+        $predCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx + 4);
+        $ckCol = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($pstsColIdx + 5);
+
+        $sanitize = function (?string $val): string {
+            $s = (string) ($val ?? '');
+            if ($s !== '' && in_array($s[0], ['=', '+', '-', '@'], true)) {
+                return "'" . $s;
+            }
+            return $s;
+        };
+
+        $row = $headerRow + 1;
+        foreach ($students as $idx => $st) {
+            $grade = $reportCards->get($st->id)?->grades?->first();
+            $uhList = is_array($grade?->nilai_uh) ? $grade->nilai_uh : [];
+
+            $sheet->setCellValue("A{$row}", $idx + 1);
+            $sheet->setCellValueExplicit("B{$row}", (string) ($st->nisn ?: $st->nis ?: '-'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValue("C{$row}", $sanitize($st->nama_lengkap));
+
+            for ($u = 0; $u < $maxUh; $u++) {
+                $colL = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(4 + $u);
+                if (isset($uhList[$u]) && is_numeric($uhList[$u])) {
+                    $sheet->setCellValue("{$colL}{$row}", (float) $uhList[$u]);
+                }
+            }
+
+            if ($grade?->nilai_psts !== null) {
+                $sheet->setCellValue("{$pstsCol}{$row}", (float) $grade->nilai_psts);
+            }
+
+            $sheet->setCellValue("{$ruhCol}{$row}", "=IF(COUNT({$uhStartCol}{$row}:{$pstsCol}{$row})>0,ROUND(AVERAGE({$uhStartCol}{$row}:{$pstsCol}{$row}),1),\"\")");
+
+            if ($grade?->nilai_sas !== null) {
+                $sheet->setCellValue("{$psasCol}{$row}", (float) $grade->nilai_sas);
+            }
+
+            $sheet->setCellValue("{$nrCol}{$row}", "=IF(AND({$ruhCol}{$row}<>\"\",{$psasCol}{$row}<>\"\"),ROUND((3*{$ruhCol}{$row}+2*{$psasCol}{$row})/5,0),IF({$ruhCol}{$row}<>\"\",ROUND({$ruhCol}{$row},0),IF({$psasCol}{$row}<>\"\",ROUND({$psasCol}{$row},0),\"\")))");
+            $sheet->setCellValue("{$predCol}{$row}", "=IF({$nrCol}{$row}=\"\",\"\",IF({$nrCol}{$row}>92,\"A\",IF({$nrCol}{$row}>83,\"B\",IF({$nrCol}{$row}>=75,\"C\",\"D\"))))");
+            $sheet->setCellValue("K{$row}", '');
+            $sheet->setCellValue("{$ckCol}{$row}", $sanitize($grade?->capaian_kompetensi ?? ''));
+
+            $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+            $row++;
+        }
+
+        $sheet->getColumnDimension('A')->setWidth(5);
+        $sheet->getColumnDimension('B')->setWidth(15);
+        $sheet->getColumnDimension('C')->setWidth(28);
+        for ($i = 4; $i <= $pstsColIdx + 4; $i++) {
+            $colL = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i);
+            $sheet->getColumnDimension($colL)->setWidth(9);
+        }
+        $sheet->getColumnDimension($ckCol)->setWidth(45);
+
+        $safeClass = preg_replace('/[^A-Za-z0-9_-]/', '_', $schoolClass->nama ?? 'Kelas');
+        $safeSubj = preg_replace('/[^A-Za-z0-9_-]/', '_', $subjectName);
+        $filename = "Buku_Nilai_{$safeClass}_{$safeSubj}_{$semLabel}.xlsx";
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    /**
+     * Import Buku Nilai kelas per mata pelajaran dari Excel (.xlsx/.xls).
+     */
+    public function importClassGradeBook(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'class_id' => ['required', 'exists:classes,id'],
+            'academic_year_id' => ['nullable', 'exists:academic_years,id'],
+            'semester' => ['nullable', 'string', 'in:Gasal,Genap,1,2'],
+            'subject_name' => ['required', 'string', 'max:150'],
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:10240'],
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $this->authorizeGradeBookAccess($request, $classId);
+
+        $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
+        $semester = in_array($validated['semester'] ?? 'Gasal', ['2', 'Genap'], true) ? 'Genap' : 'Gasal';
+        $periode = 'Semester ' . $semester;
+        $subjectName = $validated['subject_name'];
+
+        $schoolClass = SchoolClass::findOrFail($classId);
+        $user = $request->user();
+
+        $isHomeroom = $user->isAdmin() || ($user->isTeacher() && $user->teacher && $schoolClass->wali_kelas_id === $user->teacher->id);
+        $existingSubmission = GradeBookSubmission::where('class_id', $classId)
+            ->where('academic_year_id', $academicYearId)
+            ->where('semester', $semester)
+            ->where('subject_name', $subjectName)
+            ->first();
+
+        if (!$isHomeroom && $existingSubmission && $existingSubmission->status === 'submitted') {
+            return response()->json([
+                'success' => false,
+                'message' => "Nilai {$subjectName} sudah diserahkan ke Wali Kelas dan dalam status terkunci.",
+            ], 422);
+        }
+
+        $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($request->file('file')->getRealPath());
+        $sheet = $spreadsheet->getActiveSheet();
+        $rows = $sheet->toArray(null, true, true, false);
+
+        $headerRowIdx = null;
+        foreach ($rows as $rIdx => $r) {
+            foreach ($r as $cell) {
+                if (is_string($cell) && stripos(trim($cell), 'Nama Siswa') !== false) {
+                    $headerRowIdx = $rIdx;
+                    break 2;
+                }
+            }
+        }
+
+        if ($headerRowIdx === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Format Excel tidak dikenali: kolom "Nama Siswa" tidak ditemukan.',
+            ], 422);
+        }
+
+        $headerRow = $rows[$headerRowIdx];
+        $nisCol = null;
+        $namaCol = null;
+        $uhCols = [];
+        $pstsCol = null;
+        $psasCol = null;
+        $ckCol = null;
+
+        foreach ($headerRow as $cIdx => $hVal) {
+            $h = strtoupper(trim((string) $hVal));
+            if ($h === '') {
+                continue;
+            }
+            if (str_contains($h, 'NIS')) {
+                $nisCol = $cIdx;
+            } elseif (str_contains($h, 'NAMA')) {
+                $namaCol = $cIdx;
+            } elseif (preg_match('/^UH\s*(\d+)$/', $h, $m)) {
+                $uhCols[(int) $m[1]] = $cIdx;
+            } elseif ($h === 'PSTS') {
+                $pstsCol = $cIdx;
+            } elseif ($h === 'PSAS') {
+                $psasCol = $cIdx;
+            } elseif (str_contains($h, 'CAPAIAN')) {
+                $ckCol = $cIdx;
+            }
+        }
+        ksort($uhCols);
+
+        if ($namaCol === null && $nisCol === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kolom identitas siswa (NIS/Nama Siswa) tidak ditemukan pada Excel.',
+            ], 422);
+        }
+
+        $students = Student::where('class_id', $classId)->where('status', 'aktif')->get();
+
+        $kelompok = 'Umum';
+        $urutan = 99;
+        foreach (self::DEFAULT_SUBJECTS as $idx => $subj) {
+            if (strtolower($subj['nama']) === strtolower($subjectName)) {
+                $kelompok = $subj['kelompok'];
+                $urutan = $idx + 1;
+                break;
+            }
+        }
+
+        $parseNum = function (mixed $v): ?float {
+            if ($v === null || $v === '') {
+                return null;
+            }
+            $str = str_replace(',', '.', trim((string) $v));
+            return is_numeric($str) ? max(0.0, min(100.0, (float) $str)) : null;
+        };
+
+        DB::beginTransaction();
+        try {
+            $importedCount = 0;
+            for ($rIdx = $headerRowIdx + 1; $rIdx < count($rows); $rIdx++) {
+                $row = $rows[$rIdx];
+                $nisVal = $nisCol !== null ? trim((string) ($row[$nisCol] ?? '')) : '';
+                $namaVal = $namaCol !== null ? trim((string) ($row[$namaCol] ?? '')) : '';
+
+                if ($nisVal === '' && $namaVal === '') {
+                    continue;
+                }
+
+                $student = null;
+                if ($nisVal !== '' && $nisVal !== '-') {
+                    $student = $students->first(fn($s) => $s->nisn === $nisVal || $s->nis === $nisVal);
+                }
+                if (!$student && $namaVal !== '') {
+                    $needle = strtolower($namaVal);
+                    $student = $students->first(fn($s) => strtolower(trim($s->nama_lengkap)) === $needle);
+                }
+                if (!$student) {
+                    continue;
+                }
+
+                $validUh = [];
+                foreach ($uhCols as $cIdx) {
+                    $val = $parseNum($row[$cIdx] ?? null);
+                    if ($val !== null) {
+                        $validUh[] = $val;
+                    }
+                }
+
+                $nilaiPsts = $pstsCol !== null ? $parseNum($row[$pstsCol] ?? null) : null;
+                $nilaiSas = $psasCol !== null ? $parseNum($row[$psasCol] ?? null) : null;
+                $ckText = $ckCol !== null ? trim((string) ($row[$ckCol] ?? '')) : '';
+
+                $ruhScores = $validUh;
+                if ($nilaiPsts !== null) {
+                    $ruhScores[] = $nilaiPsts;
+                }
+                $rataUh = count($ruhScores) > 0 ? round(array_sum($ruhScores) / count($ruhScores), 1) : null;
+
+                $rc = ReportCard::firstOrCreate(
+                    [
+                        'student_id' => $student->id,
+                        'academic_year_id' => $academicYearId,
+                        'semester' => $semester,
+                        'jenis_rapor' => 'kurikulum_merdeka',
+                        'periode' => $periode,
+                    ],
+                    [
+                        'class_id' => $classId,
+                        'status' => 'draft',
+                        'fase' => 'A',
+                        'tempat_tanggal' => 'Purwokerto, ' . ($semester === 'Gasal' ? '20 Desember 2026' : '20 Juni 2026'),
+                        'created_by' => $user->id,
+                    ]
+                );
+
+                $grade = ReportCardGrade::firstOrNew([
+                    'report_card_id' => $rc->id,
+                    'nama_mapel' => $subjectName,
+                ]);
+
+                if (!$isHomeroom && $nilaiSas === null && $grade->exists) {
+                    $nilaiSas = $grade->nilai_sas;
+                }
+
+                $nilaiAkhir = ReportCardGrade::calculateNR($rataUh, $nilaiSas);
+                $predikat = $nilaiAkhir !== null ? $this->getPredicateFromScore($nilaiAkhir) : null;
+
+                $grade->kelompok = $kelompok;
+                $grade->urutan = $grade->urutan ?: $urutan;
+                $grade->nilai_uh = $validUh;
+                $grade->nilai_psts = $nilaiPsts;
+                $grade->rata_uh = $rataUh;
+                $grade->nilai_sas = $nilaiSas;
+                $grade->nilai_akhir = $nilaiAkhir;
+                $grade->predikat = $predikat;
+                if ($ckText !== '') {
+                    $grade->capaian_kompetensi = $ckText;
+                }
+                $grade->save();
+                $importedCount++;
+            }
+
+            $submission = GradeBookSubmission::firstOrNew([
+                'class_id' => $classId,
+                'academic_year_id' => $academicYearId,
+                'semester' => $semester,
+                'subject_name' => $subjectName,
+            ]);
+            if (!$submission->exists) {
+                $submission->status = 'draft';
+                $submission->created_by = $user->id;
+            }
+            $submission->teacher_id = $user->isTeacher() && $user->teacher ? $user->teacher->id : $submission->teacher_id;
+            $submission->updated_by = $user->id;
+            $submission->save();
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => "Berhasil mengimpor nilai {$subjectName} untuk {$importedCount} siswa dari Excel (status: Draft).",
+                'data' => ['imported_count' => $importedCount],
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengimpor Excel Buku Nilai: ' . $e->getMessage(),
             ], 500);
         }
     }

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\NameFormatter;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -92,6 +94,22 @@ class Student extends Model
     public function getFotoUrlAttribute(): ?string
     {
         return $this->foto_path ? asset('storage/' . $this->foto_path) : null;
+    }
+
+    protected function namaLengkap(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => NameFormatter::titleCase($value),
+            set: fn (?string $value) => NameFormatter::titleCase($value),
+        );
+    }
+
+    protected function namaPanggilan(): Attribute
+    {
+        return Attribute::make(
+            get: fn (?string $value) => NameFormatter::titleCase($value),
+            set: fn (?string $value) => NameFormatter::titleCase($value),
+        );
     }
 
     public function getAlamatAttribute(): string
