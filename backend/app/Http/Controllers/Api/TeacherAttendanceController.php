@@ -795,13 +795,8 @@ class TeacherAttendanceController extends Controller
         ]);
     }
 
-    public function recap(Request $request): JsonResponse
+    protected function resolveRecapDateRange(Request $request): array
     {
-        $user = $request->user();
-        if (!$user || !$user->isAdmin()) {
-            return response()->json(['success' => false, 'message' => 'Hanya Admin dan Kepala Sekolah yang dapat mengakses rekapitulasi presensi guru & tendik.'], 403);
-        }
-
         $startDate = $request->query('start_date');
         $endDate = $request->query('end_date');
 
@@ -815,6 +810,10 @@ class TeacherAttendanceController extends Controller
             $tahun = (int) now()->year;
             $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
             $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
+        } elseif ($request->filled('tahun') && empty($startDate) && empty($endDate)) {
+            $tahun = (int) $request->query('tahun');
+            $startDate = Carbon::createFromDate($tahun, 1, 1)->startOfYear()->toDateString();
+            $endDate = Carbon::createFromDate($tahun, 12, 31)->endOfYear()->toDateString();
         }
 
         if (empty($startDate)) {
@@ -823,6 +822,18 @@ class TeacherAttendanceController extends Controller
         if (empty($endDate)) {
             $endDate = now()->toDateString();
         }
+
+        return [$startDate, $endDate];
+    }
+
+    public function recap(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user || !$user->isAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Hanya Admin dan Kepala Sekolah yang dapat mengakses rekapitulasi presensi guru & tendik.'], 403);
+        }
+
+        [$startDate, $endDate] = $this->resolveRecapDateRange($request);
 
         $kategori = $request->query('kategori'); // 'guru' | 'tendik' | null
         $search = $request->query('search');
@@ -843,27 +854,7 @@ class TeacherAttendanceController extends Controller
             abort(403, 'Akses ditolak.');
         }
 
-        $startDate = $request->query('start_date');
-        $endDate = $request->query('end_date');
-
-        if ($request->filled('bulan') && $request->filled('tahun')) {
-            $tahun = (int) $request->query('tahun');
-            $bulan = (int) $request->query('bulan');
-            $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
-            $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
-        } elseif ($request->filled('bulan')) {
-            $bulan = (int) $request->query('bulan');
-            $tahun = (int) now()->year;
-            $startDate = Carbon::createFromDate($tahun, $bulan, 1)->startOfMonth()->toDateString();
-            $endDate = Carbon::createFromDate($tahun, $bulan, 1)->endOfMonth()->toDateString();
-        }
-
-        if (empty($startDate)) {
-            $startDate = now()->startOfMonth()->toDateString();
-        }
-        if (empty($endDate)) {
-            $endDate = now()->toDateString();
-        }
+        [$startDate, $endDate] = $this->resolveRecapDateRange($request);
 
         $kategori = $request->query('kategori');
         $search = $request->query('search');
@@ -871,6 +862,81 @@ class TeacherAttendanceController extends Controller
         $recap = $this->buildTeacherRecapData($startDate, $endDate, $kategori, $search);
 
         return $exportService->exportTeacherRecap($recap, $startDate, $endDate);
+    }
+
+    protected function buildPtkRecapRow(object $person, string $ptkType, \Illuminate\Support\Collection $recs, int $workDays): array
+    {
+        $hadirTepatWaktu = $recs->where('status', 'hadir')->where('is_terlambat', false)->count();
+        $terlambatRecs = $recs->filter(fn($r) => $r->status === 'terlambat' || $r->is_terlambat);
+        $terlambatCount = $terlambatRecs->count();
+        $menitTerlambat = (int) $terlambatRecs->sum('menit_keterlambatan');
+        $izin = $recs->where('status', 'izin')->count();
+        $sakit = $recs->where('status', 'sakit')->count();
+        $dinas = $recs->where('status', 'dinas')->count();
+        $alpa = $recs->where('status', 'alpa')->count();
+
+        $totalHadirFisik = $hadirTepatWaktu + $terlambatCount + $dinas;
+        $totalRecorded = $recs->count();
+
+        $persentase = round(($totalHadirFisik / $workDays) * 100, 1);
+        if ($persentase > 100) $persentase = 100.0;
+
+        if ($persentase >= 95) {
+            $predikat = 'Sangat Disiplin';
+        } elseif ($persentase >= 85) {
+            $predikat = 'Disiplin Baik';
+        } elseif ($persentase >= 75) {
+            $predikat = 'Cukup';
+        } else {
+            $predikat = 'Perlu Pembinaan';
+        }
+
+        $jamMasukSeconds = $recs
+            ->pluck('jam_masuk')
+            ->filter(fn($j) => is_string($j) && preg_match('/^\d{1,2}:\d{2}/', trim($j)))
+            ->map(function ($j) {
+                $parts = explode(':', trim($j));
+                return ((int) $parts[0] * 3600) + ((int) ($parts[1] ?? 0) * 60) + ((int) ($parts[2] ?? 0));
+            });
+
+        $avgJamMasukDetik = $jamMasukSeconds->count() > 0 ? (int) round($jamMasukSeconds->avg()) : null;
+        $rataRataJamMasuk = $avgJamMasukDetik !== null ? gmdate('H:i:s', $avgJamMasukDetik) : null;
+
+        return [
+            'id' => $person->id,
+            'ptk_id' => $person->id,
+            'ptk_type' => $ptkType,
+            'nama_lengkap' => $person->nama_lengkap,
+            'nip' => $ptkType === 'guru' ? ($person->nip ?: '-') : ($person->nik ?: '-'),
+            'nik' => $person->nik ?: '-',
+            'peran' => $ptkType === 'guru' ? ($person->jenis_ptk ?: 'Guru') : ($person->jabatan ?: 'Tendik'),
+            'foto_path' => $person->foto_path,
+            'hadir_tepat_waktu' => $hadirTepatWaktu,
+            'terlambat' => $terlambatCount,
+            'menit_terlambat' => $menitTerlambat,
+            'izin' => $izin,
+            'sakit' => $sakit,
+            'dinas' => $dinas,
+            'alpa' => $alpa,
+            'total_hadir_fisik' => $totalHadirFisik,
+            'total_recorded' => $totalRecorded,
+            'persentase_kehadiran' => $persentase,
+            'rata_rata_jam_masuk' => $rataRataJamMasuk,
+            'avg_jam_masuk_detik' => $avgJamMasukDetik,
+            'predikat' => $predikat,
+            'logs' => $recs->map(fn($r) => [
+                'id' => $r->id,
+                'tanggal' => $r->tanggal->toDateString(),
+                'jam_masuk' => $r->jam_masuk,
+                'jam_keluar' => $r->jam_keluar,
+                'status' => $r->status,
+                'is_terlambat' => (bool) $r->is_terlambat,
+                'menit_keterlambatan' => (int) $r->menit_keterlambatan,
+                'jarak_masuk_m' => $r->jarak_masuk_m,
+                'foto_masuk' => $r->foto_masuk,
+                'keterangan' => $r->keterangan,
+            ])->values(),
+        ];
     }
 
     protected function buildTeacherRecapData(string $startDate, string $endDate, ?string $kategori = null, ?string $search = null): array
@@ -918,128 +984,45 @@ class TeacherAttendanceController extends Controller
         $ptkList = collect();
 
         foreach ($teachers as $t) {
-            $recs = $teacherGroup->get($t->id, collect());
-            $hadirTepatWaktu = $recs->where('status', 'hadir')->where('is_terlambat', false)->count();
-            $terlambatRecs = $recs->filter(fn($r) => $r->status === 'terlambat' || $r->is_terlambat);
-            $terlambatCount = $terlambatRecs->count();
-            $menitTerlambat = (int) $terlambatRecs->sum('menit_keterlambatan');
-            $izin = $recs->where('status', 'izin')->count();
-            $sakit = $recs->where('status', 'sakit')->count();
-            $dinas = $recs->where('status', 'dinas')->count();
-            $alpa = $recs->where('status', 'alpa')->count();
-
-            $totalHadirFisik = $hadirTepatWaktu + $terlambatCount + $dinas;
-            $totalRecorded = $recs->count();
-
-            $persentase = round(($totalHadirFisik / $workDays) * 100, 1);
-            if ($persentase > 100) $persentase = 100.0;
-
-            if ($persentase >= 95) {
-                $predikat = 'Sangat Disiplin';
-            } elseif ($persentase >= 85) {
-                $predikat = 'Disiplin Baik';
-            } elseif ($persentase >= 75) {
-                $predikat = 'Cukup';
-            } else {
-                $predikat = 'Perlu Pembinaan';
-            }
-
-            $ptkList->push([
-                'id' => $t->id,
-                'ptk_id' => $t->id,
-                'ptk_type' => 'guru',
-                'nama_lengkap' => $t->nama_lengkap,
-                'nip' => $t->nip ?: '-',
-                'nik' => $t->nik ?: '-',
-                'peran' => $t->jenis_ptk ?: 'Guru',
-                'foto_path' => $t->foto_path,
-                'hadir_tepat_waktu' => $hadirTepatWaktu,
-                'terlambat' => $terlambatCount,
-                'menit_terlambat' => $menitTerlambat,
-                'izin' => $izin,
-                'sakit' => $sakit,
-                'dinas' => $dinas,
-                'alpa' => $alpa,
-                'total_hadir_fisik' => $totalHadirFisik,
-                'total_recorded' => $totalRecorded,
-                'persentase_kehadiran' => $persentase,
-                'predikat' => $predikat,
-                'logs' => $recs->map(fn($r) => [
-                    'id' => $r->id,
-                    'tanggal' => $r->tanggal->toDateString(),
-                    'jam_masuk' => $r->jam_masuk,
-                    'jam_keluar' => $r->jam_keluar,
-                    'status' => $r->status,
-                    'is_terlambat' => (bool) $r->is_terlambat,
-                    'menit_keterlambatan' => (int) $r->menit_keterlambatan,
-                    'jarak_masuk_m' => $r->jarak_masuk_m,
-                    'foto_masuk' => $r->foto_masuk,
-                    'keterangan' => $r->keterangan,
-                ])->values(),
-            ]);
+            $ptkList->push($this->buildPtkRecapRow($t, 'guru', $teacherGroup->get($t->id, collect()), $workDays));
         }
 
         foreach ($staffs as $s) {
-            $recs = $staffGroup->get($s->id, collect());
-            $hadirTepatWaktu = $recs->where('status', 'hadir')->where('is_terlambat', false)->count();
-            $terlambatRecs = $recs->filter(fn($r) => $r->status === 'terlambat' || $r->is_terlambat);
-            $terlambatCount = $terlambatRecs->count();
-            $menitTerlambat = (int) $terlambatRecs->sum('menit_keterlambatan');
-            $izin = $recs->where('status', 'izin')->count();
-            $sakit = $recs->where('status', 'sakit')->count();
-            $dinas = $recs->where('status', 'dinas')->count();
-            $alpa = $recs->where('status', 'alpa')->count();
-
-            $totalHadirFisik = $hadirTepatWaktu + $terlambatCount + $dinas;
-            $totalRecorded = $recs->count();
-
-            $persentase = round(($totalHadirFisik / $workDays) * 100, 1);
-            if ($persentase > 100) $persentase = 100.0;
-
-            if ($persentase >= 95) {
-                $predikat = 'Sangat Disiplin';
-            } elseif ($persentase >= 85) {
-                $predikat = 'Disiplin Baik';
-            } elseif ($persentase >= 75) {
-                $predikat = 'Cukup';
-            } else {
-                $predikat = 'Perlu Pembinaan';
-            }
-
-            $ptkList->push([
-                'id' => $s->id,
-                'ptk_id' => $s->id,
-                'ptk_type' => 'tendik',
-                'nama_lengkap' => $s->nama_lengkap,
-                'nip' => $s->nik ?: '-',
-                'nik' => $s->nik ?: '-',
-                'peran' => $s->jabatan ?: 'Tendik',
-                'foto_path' => $s->foto_path,
-                'hadir_tepat_waktu' => $hadirTepatWaktu,
-                'terlambat' => $terlambatCount,
-                'menit_terlambat' => $menitTerlambat,
-                'izin' => $izin,
-                'sakit' => $sakit,
-                'dinas' => $dinas,
-                'alpa' => $alpa,
-                'total_hadir_fisik' => $totalHadirFisik,
-                'total_recorded' => $totalRecorded,
-                'persentase_kehadiran' => $persentase,
-                'predikat' => $predikat,
-                'logs' => $recs->map(fn($r) => [
-                    'id' => $r->id,
-                    'tanggal' => $r->tanggal->toDateString(),
-                    'jam_masuk' => $r->jam_masuk,
-                    'jam_keluar' => $r->jam_keluar,
-                    'status' => $r->status,
-                    'is_terlambat' => (bool) $r->is_terlambat,
-                    'menit_keterlambatan' => (int) $r->menit_keterlambatan,
-                    'jarak_masuk_m' => $r->jarak_masuk_m,
-                    'foto_masuk' => $r->foto_masuk,
-                    'keterangan' => $r->keterangan,
-                ])->values(),
-            ]);
+            $ptkList->push($this->buildPtkRecapRow($s, 'tendik', $staffGroup->get($s->id, collect()), $workDays));
         }
+
+        $rankingList = $ptkList
+            ->sort(function (array $a, array $b) {
+                if ($a['persentase_kehadiran'] !== $b['persentase_kehadiran']) {
+                    return $b['persentase_kehadiran'] <=> $a['persentase_kehadiran'];
+                }
+                if ($a['total_hadir_fisik'] !== $b['total_hadir_fisik']) {
+                    return $b['total_hadir_fisik'] <=> $a['total_hadir_fisik'];
+                }
+                if ($a['hadir_tepat_waktu'] !== $b['hadir_tepat_waktu']) {
+                    return $b['hadir_tepat_waktu'] <=> $a['hadir_tepat_waktu'];
+                }
+                $aJam = $a['avg_jam_masuk_detik'] ?? PHP_INT_MAX;
+                $bJam = $b['avg_jam_masuk_detik'] ?? PHP_INT_MAX;
+                if ($aJam !== $bJam) {
+                    return $aJam <=> $bJam;
+                }
+                if ($a['menit_terlambat'] !== $b['menit_terlambat']) {
+                    return $a['menit_terlambat'] <=> $b['menit_terlambat'];
+                }
+                return strcmp($a['nama_lengkap'], $b['nama_lengkap']);
+            })
+            ->values()
+            ->map(function (array $item, int $idx) {
+                $item['peringkat'] = $idx + 1;
+                return $item;
+            });
+
+        $rankMap = $rankingList->mapWithKeys(fn($item) => [$item['ptk_type'] . ':' . $item['ptk_id'] => $item['peringkat']]);
+        $ptkList = $ptkList->map(function (array $item) use ($rankMap) {
+            $item['peringkat'] = $rankMap[$item['ptk_type'] . ':' . $item['ptk_id']] ?? null;
+            return $item;
+        });
 
         $avgPersen = $ptkList->count() > 0 ? round($ptkList->avg('persentase_kehadiran'), 1) : 0;
         $summary = [
@@ -1066,6 +1049,7 @@ class TeacherAttendanceController extends Controller
             ],
             'summary' => $summary,
             'ptk_list' => $ptkList->values(),
+            'ranking_list' => $rankingList->values(),
         ];
     }
 }

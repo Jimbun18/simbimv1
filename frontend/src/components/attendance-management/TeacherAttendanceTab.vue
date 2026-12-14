@@ -14,7 +14,7 @@ const emit = defineEmits<{
 }>()
 
 const loading = ref(false)
-const teacherViewMode = ref<'daily' | 'period'>('daily')
+const teacherViewMode = ref<'daily' | 'period' | 'ranking'>('daily')
 
 // Daily monitoring state
 const teacherAttendances = ref<any[]>([])
@@ -51,6 +51,35 @@ const loadingTeacherRecap = ref(false)
 const exportingTeacherRecapExcel = ref(false)
 const selectedTeacherLogDetail = ref<any | null>(null)
 
+// Ranking filter state (Per Tanggal | Per Bulan | Per Tahun)
+const rankingFilterMode = ref<'date_range' | 'month' | 'year'>('month')
+const rankingMonth = ref(new Date().getMonth() + 1)
+const rankingYear = ref(new Date().getFullYear())
+const rankingStartDate = ref('')
+const rankingEndDate = ref('')
+const rankingCategory = ref('')
+const rankingSearch = ref('')
+const rankingData = ref<any | null>(null)
+const loadingRanking = ref(false)
+
+const monthOptions = [
+  { value: 1, label: 'Januari' },
+  { value: 2, label: 'Februari' },
+  { value: 3, label: 'Maret' },
+  { value: 4, label: 'April' },
+  { value: 5, label: 'Mei' },
+  { value: 6, label: 'Juni' },
+  { value: 7, label: 'Juli' },
+  { value: 8, label: 'Agustus' },
+  { value: 9, label: 'September' },
+  { value: 10, label: 'Oktober' },
+  { value: 11, label: 'November' },
+  { value: 12, label: 'Desember' },
+]
+
+const currentYearNum = new Date().getFullYear()
+const yearOptions = [currentYearNum - 2, currentYearNum - 1, currentYearNum, currentYearNum + 1]
+
 const initTeacherRecapDates = () => {
   const now = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
@@ -58,6 +87,8 @@ const initTeacherRecapDates = () => {
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 0)
   teacherRecapStartDate.value = `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`
   teacherRecapEndDate.value = `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}`
+  rankingStartDate.value = teacherRecapStartDate.value
+  rankingEndDate.value = teacherRecapEndDate.value
 }
 
 // 1. Fetch Teacher Attendance (Daily)
@@ -116,6 +147,38 @@ const fetchTeacherRecap = async () => {
     emit('notify', 'Gagal memuat rekapitulasi presensi guru & tendik.', 'error')
   } finally {
     loadingTeacherRecap.value = false
+  }
+}
+
+// 3. Fetch Attendance Ranking
+const fetchAttendanceRanking = async () => {
+  loadingRanking.value = true
+  try {
+    const params: any = {}
+    if (rankingFilterMode.value === 'date_range') {
+      params.start_date = rankingStartDate.value
+      params.end_date = rankingEndDate.value
+    } else if (rankingFilterMode.value === 'month') {
+      params.bulan = rankingMonth.value
+      params.tahun = rankingYear.value
+    } else if (rankingFilterMode.value === 'year') {
+      params.tahun = rankingYear.value
+    }
+
+    if (rankingCategory.value) {
+      params.kategori = rankingCategory.value
+    }
+    if (rankingSearch.value) {
+      params.search = rankingSearch.value
+    }
+
+    const res = await api.get('/attendance/teachers/recap', { params })
+    rankingData.value = res.data.data || null
+  } catch (err: any) {
+    console.error('Failed to fetch attendance ranking:', err)
+    emit('notify', 'Gagal memuat peringkat absensi guru & tendik.', 'error')
+  } finally {
+    loadingRanking.value = false
   }
 }
 
@@ -264,11 +327,20 @@ defineExpose({
         >
           <span>📊 Rekap Bulanan & Rentang Waktu</span>
         </button>
+        <button
+          type="button"
+          @click="teacherViewMode = 'ranking'; if (!rankingData) fetchAttendanceRanking()"
+          class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer"
+          :class="teacherViewMode === 'ranking' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+        >
+          <span>🏆 Peringkat Absen</span>
+        </button>
       </div>
 
       <div class="text-xs text-slate-500 font-medium px-2">
         <span v-if="teacherViewMode === 'daily'">Pantau kehadiran real-time GPS hari ini</span>
-        <span v-else>Akumulasi kehadiran, keterlambatan & dispensasi per periode / bulan</span>
+        <span v-else-if="teacherViewMode === 'period'">Akumulasi kehadiran, keterlambatan & dispensasi per periode / bulan</span>
+        <span v-else>Peringkat disiplin berdasarkan persentase, banyaknya kehadiran & rata-rata jam absen</span>
       </div>
     </div>
 
@@ -900,6 +972,299 @@ defineExpose({
                   >
                     <span>📋</span>
                     <span>Rincian Log</span>
+                  </button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW C: PERINGKAT ABSENSI GURU & TENDIK -->
+    <div v-else-if="teacherViewMode === 'ranking'" class="space-y-6">
+      <div class="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5 p-1 bg-slate-100 rounded-2xl w-fit">
+            <button
+              type="button"
+              @click="rankingFilterMode = 'date_range'; fetchAttendanceRanking()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
+              :class="rankingFilterMode === 'date_range' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+            >
+              📅 Per Tanggal
+            </button>
+            <button
+              type="button"
+              @click="rankingFilterMode = 'month'; fetchAttendanceRanking()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
+              :class="rankingFilterMode === 'month' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+            >
+              🗓️ Per Bulan
+            </button>
+            <button
+              type="button"
+              @click="rankingFilterMode = 'year'; fetchAttendanceRanking()"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer"
+              :class="rankingFilterMode === 'year' ? 'bg-white text-emerald-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+            >
+              📆 Per Tahun
+            </button>
+          </div>
+
+          <div class="text-xs text-slate-500">
+            Periode aktif:
+            <span class="font-bold text-slate-800">{{ rankingData?.period?.start_date || '-' }} s/d {{ rankingData?.period?.end_date || '-' }}</span>
+            <span class="ml-1.5 text-slate-400">({{ rankingData?.period?.total_hari_kerja || 0 }} hari kerja)</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+          <!-- Filter Tanggal -->
+          <template v-if="rankingFilterMode === 'date_range'">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Tanggal Mulai</label>
+              <input
+                type="date"
+                v-model="rankingStartDate"
+                @change="fetchAttendanceRanking"
+                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold bg-slate-50 text-slate-800 focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Tanggal Selesai</label>
+              <input
+                type="date"
+                v-model="rankingEndDate"
+                @change="fetchAttendanceRanking"
+                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold bg-slate-50 text-slate-800 focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+          </template>
+
+          <!-- Filter Per Bulan -->
+          <template v-else-if="rankingFilterMode === 'month'">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Bulan</label>
+              <select
+                v-model.number="rankingMonth"
+                @change="fetchAttendanceRanking"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500"
+              >
+                <option v-for="m in monthOptions" :key="m.value" :value="m.value">{{ m.label }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Tahun</label>
+              <select
+                v-model.number="rankingYear"
+                @change="fetchAttendanceRanking"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500"
+              >
+                <option v-for="y in yearOptions" :key="y" :value="y">{{ y }}</option>
+              </select>
+            </div>
+          </template>
+
+          <!-- Filter Per Tahun -->
+          <template v-else>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Tahun</label>
+              <select
+                v-model.number="rankingYear"
+                @change="fetchAttendanceRanking"
+                class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500"
+              >
+                <option v-for="y in yearOptions" :key="y" :value="y">Tahun {{ y }}</option>
+              </select>
+            </div>
+          </template>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Kategori PTK</label>
+            <select
+              v-model="rankingCategory"
+              @change="fetchAttendanceRanking"
+              class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="">Semua Guru & Tendik</option>
+              <option value="guru">Hanya Guru (Pendidik)</option>
+              <option value="tendik">Hanya Tendik (Staf)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Cari Nama / NIP</label>
+            <input
+              v-model="rankingSearch"
+              @keyup.enter="fetchAttendanceRanking"
+              type="text"
+              placeholder="Ketik nama lalu Enter..."
+              class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+
+          <div>
+            <button
+              type="button"
+              @click="fetchAttendanceRanking"
+              :disabled="loadingRanking"
+              class="w-full px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <svg v-if="loadingRanking" class="animate-spin w-3.5 h-3.5" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+              </svg>
+              <span>{{ loadingRanking ? 'Memuat...' : 'Tampilkan Peringkat' }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP 3 PODIUM -->
+      <div v-if="(rankingData?.ranking_list || []).length > 0" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div
+          v-for="(top, idx) in (rankingData?.ranking_list || []).slice(0, 3)"
+          :key="`top-${top.ptk_type}-${top.ptk_id}`"
+          class="bg-white rounded-3xl p-5 border shadow-sm relative overflow-hidden"
+          :class="idx === 0 ? 'border-amber-300 ring-2 ring-amber-100' : idx === 1 ? 'border-slate-300' : 'border-orange-200'"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center font-bold text-sm text-slate-600">
+                <img v-if="top.foto_path" :src="getPhotoUrl(top.foto_path)" class="w-full h-full object-cover" />
+                <span v-else>{{ getInitials(top.nama_lengkap) }}</span>
+              </div>
+              <div class="min-w-0">
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
+                  :class="idx === 0 ? 'bg-amber-100 text-amber-800' : idx === 1 ? 'bg-slate-200 text-slate-700' : 'bg-orange-100 text-orange-800'"
+                >
+                  {{ idx === 0 ? '🥇 Peringkat 1' : idx === 1 ? '🥈 Peringkat 2' : '🥉 Peringkat 3' }}
+                </span>
+                <h4 class="text-sm font-black text-slate-900 truncate mt-1">{{ top.nama_lengkap }}</h4>
+                <p class="text-[11px] text-slate-500 truncate">{{ top.peran }}</p>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <span class="text-xl font-black text-emerald-700 block">{{ top.persentase_kehadiran }}%</span>
+              <span class="text-[10px] text-slate-400">Kehadiran</span>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
+            <div class="bg-slate-50 rounded-xl p-2">
+              <span class="text-[10px] text-slate-400 block">Rata-rata Jam Absen</span>
+              <span class="font-bold text-slate-800">{{ top.rata_rata_jam_masuk ? `${top.rata_rata_jam_masuk.slice(0, 5)} WIB` : '-' }}</span>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-2">
+              <span class="text-[10px] text-slate-400 block">Banyaknya Kehadiran</span>
+              <span class="font-bold text-slate-800">{{ top.total_hadir_fisik }} / {{ rankingData?.period?.total_hari_kerja || 0 }} hari</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TABEL PERINGKAT LENGKAP -->
+      <div class="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h3 class="text-sm font-black text-slate-900">Peringkat Kedisiplinan Presensi Guru & Tendik</h3>
+            <p class="text-xs text-slate-500">Diurutkan dari persentase kehadiran tertinggi, banyaknya kehadiran, dan rata-rata jam absen paling awal.</p>
+          </div>
+          <span class="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+            Total {{ (rankingData?.ranking_list || []).length }} PTK
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-50 text-[10px] font-bold uppercase text-slate-400 border-b border-slate-100">
+                <th class="px-4 py-3 text-center w-20">Peringkat</th>
+                <th class="px-4 py-3">Guru / Tendik</th>
+                <th class="px-4 py-3 text-center">Rata-rata Jam Absen</th>
+                <th class="px-4 py-3 text-center">Banyaknya Kehadiran</th>
+                <th class="px-4 py-3">Persentase</th>
+                <th class="px-4 py-3 text-center">Predikat</th>
+                <th class="px-4 py-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-if="loadingRanking">
+                <td colspan="7" class="px-4 py-10 text-center text-slate-400">Memuat data peringkat absensi...</td>
+              </tr>
+              <tr v-else-if="(rankingData?.ranking_list || []).length === 0">
+                <td colspan="7" class="px-4 py-10 text-center text-slate-400">Belum ada data presensi pada periode yang dipilih.</td>
+              </tr>
+              <tr
+                v-for="ptk in (rankingData?.ranking_list || [])"
+                :key="`rank-${ptk.ptk_type}-${ptk.ptk_id}`"
+                class="hover:bg-slate-50/80 transition"
+              >
+                <td class="px-4 py-3 text-center">
+                  <span
+                    class="inline-flex items-center justify-center w-8 h-8 rounded-full font-black text-xs"
+                    :class="ptk.peringkat === 1 ? 'bg-amber-100 text-amber-800 ring-2 ring-amber-300' : ptk.peringkat === 2 ? 'bg-slate-200 text-slate-800' : ptk.peringkat === 3 ? 'bg-orange-100 text-orange-800' : 'bg-slate-100 text-slate-600'"
+                  >
+                    #{{ ptk.peringkat }}
+                  </span>
+                </td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center font-bold text-xs text-slate-500">
+                      <img v-if="ptk.foto_path" :src="getPhotoUrl(ptk.foto_path)" class="w-full h-full object-cover" />
+                      <span v-else>{{ getInitials(ptk.nama_lengkap) }}</span>
+                    </div>
+                    <div>
+                      <div class="font-bold text-slate-900">{{ ptk.nama_lengkap }}</div>
+                      <div class="text-[11px] text-slate-400">{{ ptk.peran }} • {{ ptk.nip }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <div class="font-bold text-slate-800">
+                    {{ ptk.rata_rata_jam_masuk ? `${ptk.rata_rata_jam_masuk.slice(0, 5)} WIB` : '-' }}
+                  </div>
+                  <div v-if="ptk.menit_terlambat > 0" class="text-[10px] text-amber-600 font-semibold">
+                    {{ ptk.menit_terlambat }} mnt telat
+                  </div>
+                  <div v-else-if="ptk.rata_rata_jam_masuk" class="text-[10px] text-emerald-600 font-semibold">
+                    Tepat waktu
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <div class="font-black text-slate-800">{{ ptk.total_hadir_fisik }} / {{ rankingData?.period?.total_hari_kerja || 0 }} hari</div>
+                  <div class="text-[10px] text-slate-500 mt-0.5">
+                    H: {{ ptk.hadir_tepat_waktu }} • T: {{ ptk.terlambat }} • I/S: {{ ptk.izin + ptk.sakit }} • A: {{ ptk.alpa }}
+                  </div>
+                </td>
+                <td class="px-4 py-3 min-w-[140px]">
+                  <div class="flex items-center justify-between text-xs font-bold mb-1">
+                    <span class="text-emerald-700">{{ ptk.persentase_kehadiran }}%</span>
+                  </div>
+                  <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all"
+                      :class="ptk.persentase_kehadiran >= 95 ? 'bg-emerald-500' : ptk.persentase_kehadiran >= 85 ? 'bg-sky-500' : ptk.persentase_kehadiran >= 75 ? 'bg-amber-500' : 'bg-rose-500'"
+                      :style="{ width: `${Math.min(100, ptk.persentase_kehadiran)}%` }"
+                    ></div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-center">
+                  <span
+                    class="px-2.5 py-1 rounded-full text-[10px] font-bold"
+                    :class="ptk.persentase_kehadiran >= 95 ? 'bg-emerald-100 text-emerald-800' : ptk.persentase_kehadiran >= 85 ? 'bg-sky-100 text-sky-800' : ptk.persentase_kehadiran >= 75 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'"
+                  >
+                    {{ ptk.predikat }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 text-right">
+                  <button
+                    type="button"
+                    @click="selectedTeacherLogDetail = ptk"
+                    class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 font-bold text-[11px] transition cursor-pointer"
+                  >
+                    📋 Log
                   </button>
                 </td>
               </tr>
