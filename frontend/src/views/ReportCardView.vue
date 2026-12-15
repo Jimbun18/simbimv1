@@ -7,6 +7,7 @@ import type { ReportCardDetail, SchoolProfileData } from '../components/report-c
 import ReportCardList from '../components/report-card/ReportCardList.vue'
 import ReportCardEditor from '../components/report-card/ReportCardEditor.vue'
 import ReportCardPrint from '../components/report-card/ReportCardPrint.vue'
+import StudentIdentityTab from '../components/report-card/StudentIdentityTab.vue'
 import InfoTooltip from '../components/common/InfoTooltip.vue'
 
 const auth = useAuthStore()
@@ -252,8 +253,17 @@ onMounted(() => {
       </div>
     </transition>
 
+    <!-- KONDISI 0: IDENTITAS MURID (COVER RAPOR) -->
+    <template v-if="activeSubMenu === 'identitas_murid'">
+      <StudentIdentityTab
+        :classes="classes"
+        v-model:selected-class-id="selectedClassId"
+        @notify="showNotification"
+      />
+    </template>
+
     <!-- KONDISI 1: JIKA SUB-MENU = TRIWULAN 1, TRIWULAN 3, ATAU SEMESTER 1 (DIBUKA UNTUK PENILAIAN & CETAK RESMI) -->
-    <template v-if="activeSubMenu === 'triwulan_1' || activeSubMenu === 'triwulan_3' || activeSubMenu === 'semester_1' || activeSubMenu === 'semester_2'">
+    <template v-else-if="activeSubMenu === 'triwulan_1' || activeSubMenu === 'triwulan_3' || activeSubMenu === 'semester_1' || activeSubMenu === 'semester_2'">
       <!-- HEADER RAPOR -->
       <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print print:hidden">
         <div class="flex items-center gap-3">

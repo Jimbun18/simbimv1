@@ -53,6 +53,7 @@ const exporting = ref(false);
 const importInputRef = ref<HTMLInputElement | null>(null);
 const editingStudent = ref<AksiStudentRow | null>(null);
 const printStudent = ref<AksiStudentRow | null>(null);
+const globalTanggalRapor = ref<string>('Purwokerto, 20 Desember 2026');
 
 const allItems = computed(() => template.value.flatMap((c) => c.items));
 
@@ -182,6 +183,8 @@ const loadAksi = async () => {
         recalculateStudent(row);
         return row;
       });
+      const firstSavedDate = students.value.find((s) => s.tanggal_rapor && s.tanggal_rapor.trim() !== '')?.tanggal_rapor;
+      globalTanggalRapor.value = firstSavedDate || (selectedSemester.value === 'Gasal' ? 'Purwokerto, 20 Desember 2026' : 'Purwokerto, 20 Juni 2026');
     }
   } catch (err: any) {
     showError('Gagal Memuat Rapor AKSI', err);
@@ -203,7 +206,7 @@ const saveAll = async () => {
         no_surat: st.no_surat || null,
         scores: st.scores,
         keterangan: st.keterangan || null,
-        tanggal_rapor: st.tanggal_rapor || null,
+        tanggal_rapor: globalTanggalRapor.value.trim() || st.tanggal_rapor || null,
       })),
     });
     if (res.data?.success) {
@@ -304,6 +307,12 @@ const openPrint = async (st: AksiStudentRow) => {
   }, 200);
 };
 
+watch(globalTanggalRapor, (newDate) => {
+  students.value.forEach((st) => {
+    st.tanggal_rapor = newDate;
+  });
+});
+
 watch([selectedClassId, selectedAcademicYearId, selectedSemester], () => {
   loadAksi();
 });
@@ -367,7 +376,7 @@ onMounted(() => {
     </div>
 
     <!-- FILTER BAR -->
-    <div class="print:hidden bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+    <div class="print:hidden bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
       <div>
         <label class="block font-bold text-slate-600 mb-1">Kelas</label>
         <select v-model="selectedClassId" class="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-800 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-emerald-500">
@@ -386,6 +395,15 @@ onMounted(() => {
           <option value="Gasal">Semester 1 (Ganjil)</option>
           <option value="Genap">Semester 2 (Genap)</option>
         </select>
+      </div>
+      <div>
+        <label class="block font-bold text-slate-600 mb-1">Tanggal Rapor (Otomatis Semua Siswa)</label>
+        <input
+          v-model="globalTanggalRapor"
+          :disabled="auth.isReadOnly"
+          placeholder="Contoh: Purwokerto, 20 Desember 2026"
+          class="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-800 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+        />
       </div>
     </div>
 
@@ -479,15 +497,9 @@ onMounted(() => {
         </div>
 
         <div class="p-6 overflow-y-auto space-y-4 text-xs">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Nomor Surat</label>
-              <input v-model="editingStudent.no_surat" :disabled="auth.isReadOnly" placeholder="Contoh: 001/BIM/XII/2026" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
-            </div>
-            <div>
-              <label class="block font-bold text-slate-600 mb-1">Tanggal Rapor</label>
-              <input v-model="editingStudent.tanggal_rapor" :disabled="auth.isReadOnly" placeholder="Contoh: Purwokerto, 20 Desember 2026" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
-            </div>
+          <div>
+            <label class="block font-bold text-slate-600 mb-1">Nomor Surat</label>
+            <input v-model="editingStudent.no_surat" :disabled="auth.isReadOnly" placeholder="Contoh: 001/BIM/XII/2026" class="w-full border border-slate-200 rounded-xl px-3 py-2" />
           </div>
 
           <div v-for="cat in template" :key="cat.no" class="border border-slate-200 rounded-2xl overflow-hidden">
@@ -546,7 +558,7 @@ onMounted(() => {
     </div>
 
     <!-- PRINT VIEW (SESUAI FORMAT DOCX + KOP SURAT RESMI) -->
-    <div v-if="printStudent" class="hidden print:block p-0 text-black text-[12pt] leading-tight" style="font-family: 'Times New Roman', Times, serif;">
+    <div v-if="printStudent" class="hidden print:block px-[14mm] py-[10mm] text-black text-[12pt] leading-tight" style="font-family: 'Times New Roman', Times, serif;">
       <!-- KOP SURAT RESMI LEMBAGA -->
       <div class="mb-2.5">
         <img :src="kopResmiImg" alt="Kop Surat Resmi SDI Bina Insan Mandiri Purwokerto" class="w-full h-auto object-contain" />
@@ -597,13 +609,20 @@ onMounted(() => {
 
       <div class="text-[12pt] space-y-0.5 mb-4">
         <div><strong>Keterangan:</strong> {{ printStudent.keterangan || '-' }}</div>
-        <div><strong>Indeks prestasi</strong> = {{ printStudent.jumlah ?? 0 }} / {{ allItems.length }} = <strong>{{ printStudent.indeks_prestasi ?? '-' }}</strong></div>
+        <div class="flex items-center gap-1.5">
+          <span><strong>Indeks prestasi</strong> =</span>
+          <span class="inline-flex flex-col items-center leading-none align-middle text-[11pt]">
+            <span class="px-1 border-b border-black pb-0.5">{{ printStudent.jumlah ?? 0 }}</span>
+            <span class="px-1 pt-0.5">{{ allItems.length }}</span>
+          </span>
+          <span>= <strong>{{ printStudent.indeks_prestasi ?? '-' }}</strong></span>
+        </div>
         <div><strong>Predikat</strong> = <strong>{{ printStudent.predikat ?? '-' }}</strong></div>
       </div>
 
       <div class="flex justify-end text-[12pt] mt-4">
         <div class="text-center min-w-[240px]">
-          <div>{{ printStudent.tanggal_rapor || 'Purwokerto, Desember 2026' }}</div>
+          <div>{{ printStudent.tanggal_rapor || globalTanggalRapor || 'Purwokerto, Desember 2026' }}</div>
           <div class="font-medium mt-0.5">Kepala Sekolah</div>
           <div class="mt-12 font-bold underline">{{ kepalaSekolahNama }}</div>
           <div v-if="kepalaSekolahNip" class="text-[11pt]">NIY/NIP. {{ kepalaSekolahNip }}</div>
@@ -613,11 +632,11 @@ onMounted(() => {
   </div>
 </template>
 
-<style scoped>
+<style>
 @media print {
   @page {
     size: A4 portrait;
-    margin: 10mm 14mm;
+    margin: 0;
   }
 }
 </style>

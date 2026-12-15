@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Role;
 use App\Models\SchoolProfile;
 use App\Models\Setting;
+use App\Models\Staff;
+use App\Models\Teacher;
 use App\Models\TeacherAttendance;
 use App\Services\ActivityLogService;
 use App\Services\Export\AttendanceRecapExportService;
@@ -14,6 +17,7 @@ use App\Services\PhotoCompressionService;
 use App\Services\TeacherAttendanceService;
 use App\Services\NotificationService;
 use Carbon\Carbon;
+use Carbon\CarbonPeriod;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -792,6 +796,218 @@ class TeacherAttendanceController extends Controller
             'success' => true,
             'message' => 'Absensi berhasil dikoreksi oleh Admin.',
             'data' => $attendance->fresh(),
+        ]);
+    }
+
+    public function adminBackup(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'ptk_type' => ['required', 'in:guru,tendik'],
+            'ptk_id' => ['required', 'integer'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'status' => ['required', 'in:hadir,terlambat,dinas,izin,sakit,alpa'],
+            'jam_masuk' => ['nullable', 'date_format:H:i:s,H:i'],
+            'jam_keluar' => ['nullable', 'date_format:H:i:s,H:i'],
+            'kategori_alasan' => ['required', 'in:trouble_perangkat,kedinasan,lupa_izin,koreksi_admin'],
+            'alasan_koreksi' => ['required', 'string', 'min:10', 'max:500'],
+            'keterangan' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $person = $validated['ptk_type'] === 'guru'
+            ? Teacher::findOrFail($validated['ptk_id'])
+            : Staff::findOrFail($validated['ptk_id']);
+
+        $startDate = Carbon::parse($validated['start_date'])->toDateString();
+        $endDate = Carbon::parse($validated['end_date'] ?? $startDate)->toDateString();
+        if (Carbon::parse($startDate)->diffInDays(Carbon::parse($endDate)) > 31) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Rentang tanggal backup maksimal 31 hari dalam satu proses.',
+            ], 422);
+        }
+
+        $kategoriLabels = [
+            'trouble_perangkat' => 'Trouble Perangkat',
+            'kedinasan' => 'Kedinasan Luar',
+            'lupa_izin' => 'Lupa Izin / Sakit',
+            'koreksi_admin' => 'Koreksi Administratif',
+        ];
+        $katLabel = $kategoriLabels[$validated['kategori_alasan']] ?? 'Backup Admin';
+        $fullAlasan = "[{$katLabel}] {$validated['alasan_koreksi']}";
+
+        $profile = SchoolProfile::first();
+        $jamMasukDefault = $profile?->jam_masuk_default ?? '07:00:00';
+        $toleransi = (int) ($profile?->toleransi_terlambat_menit ?? 15);
+
+        $normalizeTime = fn (?string $t): ?string => $t ? (strlen($t) === 5 ? $t . ':00' : $t) : null;
+        $jamMasuk = $normalizeTime($validated['jam_masuk'] ?? null);
+        $jamKeluar = $normalizeTime($validated['jam_keluar'] ?? null);
+
+        $user = $request->user();
+        $savedCount = 0;
+
+        DB::transaction(function () use (
+            $startDate, $endDate, $validated, $person, $jamMasuk, $jamKeluar,
+            $jamMasukDefault, $toleransi, $fullAlasan, $user, &$savedCount
+        ) {
+            $period = CarbonPeriod::create($startDate, $endDate);
+            foreach ($period as $dt) {
+                $tgl = $dt->toDateString();
+
+                $query = TeacherAttendance::whereDate('tanggal', $tgl);
+                if ($validated['ptk_type'] === 'guru') {
+                    $query->where('teacher_id', $person->id);
+                } else {
+                    $query->where('staff_id', $person->id);
+                }
+                $existing = $query->first();
+                $oldData = $existing?->toArray();
+
+                $isTerlambat = false;
+                $menitTerlambat = 0;
+                if ($validated['status'] === 'terlambat') {
+                    $isTerlambat = true;
+                    if ($jamMasuk) {
+                        $targetJam = Carbon::parse($tgl . ' ' . $jamMasukDefault);
+                        $actualJam = Carbon::parse($tgl . ' ' . $jamMasuk);
+                        $menitTerlambat = $actualJam->greaterThan($targetJam)
+                            ? (int) max(1, $targetJam->diffInMinutes($actualJam))
+                            : 0;
+                    }
+                } elseif ($validated['status'] === 'hadir' && $jamMasuk) {
+                    $targetJam = Carbon::parse($tgl . ' ' . $jamMasukDefault);
+                    $batas = $targetJam->copy()->addMinutes($toleransi);
+                    $actualJam = Carbon::parse($tgl . ' ' . $jamMasuk);
+                    if ($actualJam->greaterThan($batas)) {
+                        $isTerlambat = true;
+                        $menitTerlambat = (int) max(1, $targetJam->diffInMinutes($actualJam));
+                    }
+                }
+
+                $payload = [
+                    'teacher_id' => $validated['ptk_type'] === 'guru' ? $person->id : null,
+                    'staff_id' => $validated['ptk_type'] === 'tendik' ? $person->id : null,
+                    'tanggal' => $tgl,
+                    'status' => ($validated['status'] === 'hadir' && $isTerlambat) ? 'terlambat' : $validated['status'],
+                    'jam_masuk' => in_array($validated['status'], ['hadir', 'terlambat'], true) ? ($jamMasuk ?? $existing?->jam_masuk) : null,
+                    'jam_keluar' => in_array($validated['status'], ['hadir', 'terlambat'], true) ? ($jamKeluar ?? $existing?->jam_keluar) : null,
+                    'is_terlambat' => $isTerlambat,
+                    'menit_keterlambatan' => $menitTerlambat,
+                    'status_persetujuan' => 'disetujui',
+                    'disetujui_oleh' => $user->id,
+                    'alasan_koreksi' => $fullAlasan,
+                    'keterangan' => $validated['keterangan'] ?? ($existing?->keterangan ?: $fullAlasan),
+                    'created_by' => $existing?->created_by ?? $user->id,
+                    'updated_by' => $user->id,
+                ];
+
+                if ($existing) {
+                    $existing->update($payload);
+                    $record = $existing->fresh();
+                } else {
+                    $record = TeacherAttendance::create($payload);
+                }
+
+                ActivityLogService::log(
+                    aksi: 'admin_backup_attendance',
+                    modul: 'teacher_attendance',
+                    targetType: TeacherAttendance::class,
+                    targetId: $record->id,
+                    dataSebelum: $oldData,
+                    dataSesudah: $record->toArray(),
+                    keterangan: "Backup/Kontrol Admin untuk {$person->nama_lengkap} ({$tgl}) → {$record->status}. {$fullAlasan}"
+                );
+                $savedCount++;
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Backup absensi {$person->nama_lengkap} berhasil disimpan untuk {$savedCount} hari.",
+        ]);
+    }
+
+    public function getScheduleSettings(): JsonResponse
+    {
+        $profile = SchoolProfile::first();
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'jam_masuk_default' => substr((string) ($profile?->jam_masuk_default ?? '07:00:00'), 0, 5),
+                'jam_pulang_default' => substr((string) ($profile?->jam_pulang_default ?? '14:30:00'), 0, 5),
+                'toleransi_terlambat_menit' => (int) ($profile?->toleransi_terlambat_menit ?? 15),
+                'radius_geofence_m' => (int) ($profile?->radius_geofence_m ?? 100),
+            ],
+        ]);
+    }
+
+    public function updateScheduleSettings(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'jam_masuk_default' => ['required', 'date_format:H:i'],
+            'jam_pulang_default' => ['required', 'date_format:H:i'],
+            'toleransi_terlambat_menit' => ['required', 'integer', 'min:0', 'max:180'],
+            'radius_geofence_m' => ['required', 'integer', 'min:10', 'max:5000'],
+            'alasan' => ['required', 'string', 'min:5', 'max:300'],
+        ]);
+
+        $profile = SchoolProfile::firstOrFail();
+        $oldData = [
+            'jam_masuk_default' => $profile->jam_masuk_default,
+            'jam_pulang_default' => $profile->jam_pulang_default,
+            'toleransi_terlambat_menit' => $profile->toleransi_terlambat_menit,
+            'radius_geofence_m' => $profile->radius_geofence_m,
+        ];
+
+        $profile->update([
+            'jam_masuk_default' => $validated['jam_masuk_default'] . ':00',
+            'jam_pulang_default' => $validated['jam_pulang_default'] . ':00',
+            'toleransi_terlambat_menit' => (int) $validated['toleransi_terlambat_menit'],
+            'radius_geofence_m' => (int) $validated['radius_geofence_m'],
+            'updated_by' => $request->user()->id,
+        ]);
+
+        $newData = [
+            'jam_masuk_default' => $profile->jam_masuk_default,
+            'jam_pulang_default' => $profile->jam_pulang_default,
+            'toleransi_terlambat_menit' => $profile->toleransi_terlambat_menit,
+            'radius_geofence_m' => $profile->radius_geofence_m,
+        ];
+
+        ActivityLogService::log(
+            aksi: 'update_schedule_settings',
+            modul: 'teacher_attendance',
+            targetType: SchoolProfile::class,
+            targetId: $profile->id,
+            dataSebelum: $oldData,
+            dataSesudah: $newData,
+            keterangan: "Admin mengubah pengaturan jam absensi: masuk {$validated['jam_masuk_default']}, pulang {$validated['jam_pulang_default']}, toleransi {$validated['toleransi_terlambat_menit']} menit. Alasan: {$validated['alasan']}"
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Pengaturan jam & radius absensi berhasil diperbarui.',
+            'data' => $newData,
+        ]);
+    }
+
+    public function auditLogs(Request $request): JsonResponse
+    {
+        $logs = ActivityLog::with('user:id,nama,username')
+            ->where('modul', 'teacher_attendance')
+            ->whereIn('aksi', ['admin_backup_attendance', 'correct_attendance', 'update_schedule_settings', 'approve_leave'])
+            ->latest('created_at')
+            ->paginate(min((int) $request->query('per_page', 30), 100));
+
+        return response()->json([
+            'success' => true,
+            'data' => $logs->items(),
+            'meta' => [
+                'current_page' => $logs->currentPage(),
+                'last_page' => $logs->lastPage(),
+                'total' => $logs->total(),
+            ],
         ]);
     }
 

@@ -83,8 +83,13 @@ export interface ReportCardDetail {
     jenis_kelamin: string;
     tempat_lahir?: string;
     tgl_lahir?: string;
+    alamat?: string | null;
     alamat_jalan?: string;
+    rt?: string | null;
+    rw?: string | null;
+    dusun?: string | null;
     desa_kelurahan?: string;
+    kelurahan?: string | null;
     kecamatan?: string;
     kab_kota?: string;
     religion?: { nama: string };

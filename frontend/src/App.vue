@@ -838,11 +838,21 @@ const handleLogout = async () => {
                   </router-link>
                 </div>
 
-                <!-- Sub-menu Rapor Siswa (4 Periode per Tahun) -->
+                <!-- Sub-menu Rapor Siswa (Identitas + 4 Periode per Tahun) -->
                 <div 
                   v-show="isSidebarOpen && isMenuExpanded('rapor')" 
                   class="pl-3.5 pr-1 py-1 ml-4 border-l-2 border-emerald-500/30 space-y-0.5"
                 >
+                  <!-- 0. Identitas Murid (Cover Rapor) -->
+                  <router-link
+                    to="/rapor?periode=identitas_murid"
+                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] transition-all"
+                    :class="route.path === '/rapor' && route.query.periode === 'identitas_murid' ? 'bg-emerald-100/70 text-emerald-900 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'"
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/rapor' && route.query.periode === 'identitas_murid' ? 'bg-emerald-600' : 'bg-slate-300'"></span>
+                    <span class="truncate">Identitas Murid</span>
+                  </router-link>
+
                   <!-- 1. Triwulan 1 (Pertengahan Semester 1) -->
                   <router-link
                     to="/rapor?periode=triwulan_1"
@@ -900,6 +910,23 @@ const handleLogout = async () => {
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span v-show="isSidebarOpen" class="truncate">Rapor AKSI</span>
+              </router-link>
+
+              <!-- Rapor Diniyah (Khusus Kelas 4 ke atas) -->
+              <router-link
+                v-if="auth.canMonitor || (auth.isWaliKelas && Number(auth.primaryHomeroomClass?.tingkat || 0) >= 4)"
+                to="/rapor-diniyah"
+                class="flex items-center gap-3 rounded-xl font-medium transition-all group mb-0.5"
+                :class="[
+                  isSidebarOpen ? 'px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
+                  route.path === '/rapor-diniyah' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
+                ]"
+                title="Rapor Diniyah"
+              >
+                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+                <span v-show="isSidebarOpen" class="truncate">Rapor Diniyah</span>
               </router-link>
 
               <!-- Catatan Observasi Siswa (Bisa diakses Semua Guru) -->
@@ -1155,6 +1182,23 @@ const handleLogout = async () => {
                   </router-link>
                 </div>
               </div>
+
+              <!-- Kontrol Absen Admin -->
+              <router-link
+                v-if="auth.isAdmin"
+                to="/admin-attendance-control"
+                class="flex items-center rounded-xl font-medium transition-all group mb-0.5"
+                :class="[
+                  isSidebarOpen ? 'gap-3 px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
+                  route.path === '/admin-attendance-control' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
+                ]"
+                title="Kontrol Absen Admin"
+              >
+                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span v-show="isSidebarOpen" class="truncate">Kontrol Absen Admin</span>
+              </router-link>
 
               <!-- Backup Database -->
               <router-link
@@ -1884,6 +1928,16 @@ const handleLogout = async () => {
                       <!-- Sub-menu Rapor Mobile -->
                       <div v-show="isMenuExpanded('rapor')" class="pl-4 pr-1 py-1 ml-4 border-l-2 border-emerald-500/30 space-y-0.5">
                         <router-link 
+                          to="/rapor?periode=identitas_murid"
+                          class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px]"
+                          :class="route.path === '/rapor' && route.query.periode === 'identitas_murid' ? 'bg-emerald-100/70 text-emerald-900 font-bold' : 'text-slate-600 hover:bg-slate-100'"
+                          @click="isMobileDrawerOpen = false"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/rapor' && route.query.periode === 'identitas_murid' ? 'bg-emerald-600' : 'bg-slate-300'"></span>
+                          <span>Identitas Murid</span>
+                        </router-link>
+
+                        <router-link 
                           to="/rapor?periode=triwulan_1"
                           class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px]"
                           :class="route.path === '/rapor' && (route.query.periode === 'triwulan_1' || !route.query.periode) ? 'bg-emerald-100/70 text-emerald-900 font-bold' : 'text-slate-600 hover:bg-slate-100'"
@@ -1937,6 +1991,20 @@ const handleLogout = async () => {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                       <span>Rapor AKSI</span>
+                    </router-link>
+
+                    <!-- Rapor Diniyah (Mobile, Khusus Kelas 4 ke atas) -->
+                    <router-link
+                      v-if="auth.canMonitor || (auth.isWaliKelas && Number(auth.primaryHomeroomClass?.tingkat || 0) >= 4)"
+                      to="/rapor-diniyah"
+                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium"
+                      :class="route.path === '/rapor-diniyah' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                      @click="isMobileDrawerOpen = false"
+                    >
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                      </svg>
+                      <span>Rapor Diniyah</span>
                     </router-link>
 
                     <!-- Catatan Observasi Siswa (Mobile) -->
@@ -2162,6 +2230,19 @@ const handleLogout = async () => {
                         </router-link>
                       </div>
                     </div>
+
+                    <router-link
+                      v-if="auth.isAdmin"
+                      to="/admin-attendance-control"
+                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all"
+                      :class="route.path === '/admin-attendance-control' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                      @click="isMobileDrawerOpen = false"
+                    >
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      <span>Kontrol Absen Admin</span>
+                    </router-link>
 
                     <router-link 
                       to="/backup" 

@@ -17,6 +17,14 @@ const handlePrintBrowser = () => {
 }
 
 // Nama depan siswa untuk footer seluruh 4 jenis rapor (diambil dari kata pertama nama lengkap)
+const toTitleCase = (val?: string | null) => {
+  if (!val) return ''
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/(^|[\s\-.])([a-z\u00C0-\u024F])/g, (m) => m.toUpperCase())
+}
+
 const studentNickname = computed(() => {
   const st = props.activeReportCard?.student
   if (!st) return 'Siswa'
@@ -282,7 +290,7 @@ interface TematicPage {
     urutan: number
     tema: string
     nama_mapel: string
-    nilai_akhir: number | null
+    nilai_akhir: number | string | null
     predikat: string | null
     capaian_kompetensi: string | null
   }>
@@ -478,7 +486,7 @@ interface MerdekaPage {
     urutan: number
     nama_mapel: string
     kelompok: string
-    nilai_akhir: number | null
+    nilai_akhir: number | string | null
     capaian_kompetensi: string | null
   }>
   isFirstPage: boolean
@@ -514,15 +522,15 @@ const merdekaPages = computed(() => {
 
   const calculateMerdekaRowHeight = (item: (typeof allGrades)[0]) => {
     const text = (item.capaian_kompetensi || '').trim()
-    if (text.length <= 2) return 36
-    const lines = Math.ceil(text.length / 70)
-    return 14 + lines * 16.5
+    if (text.length <= 2) return 38
+    const lines = Math.ceil(text.length / 56)
+    return 14 + lines * 17.5
   }
 
-  // Kapasitas Halaman 1: Total A4 ~1058px - Header/Meta/Footer ~280px = ~770px
-  // Kapasitas Halaman 2+: Total A4 ~1058px - TableHeader/Footer ~80px = ~910px
-  const P1_BUDGET = 770
-  const P2_BUDGET = 910
+  // Kapasitas Halaman 1: Total 291mm - Top(10mm)/Bottom(16mm)/Header/Meta = ~660px
+  // Kapasitas Halaman 2+: Total 291mm - Top(10mm)/Bottom(16mm)/TableHeader = ~780px
+  const P1_BUDGET = 660
+  const P2_BUDGET = 780
 
   let currentPageGrades: typeof allGrades = []
   let currentUsedHeight = 0
@@ -1345,111 +1353,98 @@ const totalMerdekaPages = computed(() => {
     </div>
 
     <!-- (C) FORMAT 3: RAPOR KURIKULUM MERDEKA RESMI (PERSIS DOKUMEN RESMI RAPOR SEMESTER 1) -->
-    <div v-else-if="props.mode === 'print_raport'" class="print-container max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 space-y-8 print:space-y-0 print:p-0 print:m-0 print:max-w-none print:w-full">
+    <div v-else-if="props.mode === 'print_raport'" class="rapor-semester-print print-container max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pb-10 space-y-8 print:space-y-0 print:p-0 print:m-0 print:max-w-none print:w-full" style="font-family: Arial, Helvetica, sans-serif;">
       
       <!-- LEMBAR TABEL MAPEL MERDEKA DINAMIS (Halaman penuh dulu baru nambah halaman) -->
       <div
         v-for="page in merdekaPages"
         :key="'merdeka-page-' + page.pageNumber"
-        class="a4-page page-break report-paper bg-white p-8 sm:p-10 shadow-xl border border-slate-200 rounded-xl text-black font-sans print:shadow-none print:border-none print:p-0 print:m-0 flex flex-col justify-between min-h-[1050px]"
+        class="a4-page page-break report-paper bg-white p-8 sm:p-10 shadow-xl border border-slate-200 rounded-xl text-black text-[11pt] leading-snug print:shadow-none print:border-none print:m-0 flex flex-col justify-between min-h-[1050px]"
       >
         <div>
           <!-- JUDUL & DATA SISWA HANYA DI HALAMAN 1 (Sesuai rapor semester 1.pdf) -->
           <template v-if="page.isFirstPage">
             <!-- Judul Dokumen Resmi -->
-            <div class="text-center mb-6 pt-2">
-              <h1 class="text-base sm:text-lg font-black uppercase tracking-wider text-black">
+            <div class="text-center mb-5">
+              <h1 class="text-[11pt] font-bold uppercase tracking-wider text-black">
                 LAPORAN HASIL BELAJAR
               </h1>
             </div>
 
-            <!-- Student Metadata (2 Kolom Presisi Sempurna persis rapor semester 1.pdf) -->
-            <div class="grid grid-cols-[1.45fr_1fr] gap-x-8 mb-4 text-xs font-sans text-black">
-              <!-- Kolom Kiri -->
-              <table class="w-full border-collapse">
-                <tbody>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Nama Murid</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-bold uppercase text-black pl-1.5">{{ props.activeReportCard.student?.nama_lengkap }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">NISN</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.student?.nisn || '-' }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Sekolah</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.schoolProfile?.nama_sekolah || 'SDI Bina Insan Mandiri Purwokerto' }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Alamat</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black leading-snug pl-1.5">
-                      {{ displayStudentAddress }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <!-- Kolom Kanan -->
-              <table class="w-full border-collapse">
-                <tbody>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Kelas</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-bold text-black pl-1.5">{{ formattedClassRoman }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Fase</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.fase || 'A' }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Semester</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.semester === 'Gasal' ? 'Ganjil' : 'Genap' }}</td>
-                  </tr>
-                  <tr>
-                    <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Tahun Ajaran</td>
-                    <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
-                    <td class="py-0.5 align-top font-medium text-black pl-1.5">{{ props.activeReportCard.academic_year?.nama || '2025/2026' }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <!-- Student Metadata (1 Tabel 6 Kolom agar setiap baris 100% sejajar) -->
+            <table class="w-full border-collapse mb-4 text-[11pt] text-black">
+              <tbody>
+                <tr>
+                  <td class="w-24 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Nama Murid</td>
+                  <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5 pr-6">{{ toTitleCase(props.activeReportCard.student?.nama_lengkap) }}</td>
+                  <td class="w-28 py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Kelas</td>
+                  <td class="w-3 py-0.5 align-top text-center font-normal">:</td>
+                  <td class="w-32 py-0.5 align-top font-normal text-black pl-1.5">{{ formattedClassRoman }}</td>
+                </tr>
+                <tr>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">NISN</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5 pr-6">{{ props.activeReportCard.student?.nisn || '-' }}</td>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Fase</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5">{{ props.activeReportCard.fase || 'A' }}</td>
+                </tr>
+                <tr>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Sekolah</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5 pr-6">SD Islam BIMS Purwokerto</td>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Semester</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5">{{ props.activeReportCard.semester === 'Gasal' ? 'Ganjil' : 'Genap' }}</td>
+                </tr>
+                <tr>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Alamat</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black leading-snug pl-1.5 pr-6">{{ displayStudentAddress }}</td>
+                  <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Tahun Ajaran</td>
+                  <td class="py-0.5 align-top text-center font-normal">:</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5 whitespace-nowrap">{{ props.activeReportCard.academic_year?.nama || '2025/2026' }}</td>
+                </tr>
+              </tbody>
+            </table>
           </template>
 
           <!-- TABEL MATA PELAJARAN (LEBAR PAS MENYESUAIKAN TEKS & RAPIH) -->
-          <table class="w-full border-collapse border border-black text-xs font-sans table-auto">
+          <table class="w-full border-collapse border border-black text-[11pt] table-auto">
             <colgroup>
-              <col class="w-[36px]" />
-              <col class="w-[195px]" />
-              <col class="w-[60px]" />
+              <col class="w-[34px]" />
+              <col class="w-[160px]" />
+              <col class="w-[56px]" />
               <col class="w-auto" />
             </colgroup>
             <thead>
               <tr class="bg-white text-center font-bold">
-                <th class="border border-black py-2 px-1 w-[36px] text-center">No.</th>
-                <th class="border border-black py-2 px-3 text-center w-[195px]">Mata Pelajaran</th>
-                <th class="border border-black py-2 px-2 text-center w-[60px]">Nilai Akhir</th>
+                <th class="border border-black py-2 px-1 w-[34px] text-center">No.</th>
+                <th class="border border-black py-2 px-2 text-center w-[160px]">Mata Pelajaran</th>
+                <th class="border border-black py-2 px-1.5 text-center w-[56px]">Nilai Akhir</th>
                 <th class="border border-black py-2 px-3 text-center">Capaian Kompetensi</th>
+              </tr>
+              <tr>
+                <td class="border-x border-b border-black p-0 h-[2px] leading-none"></td>
+                <td class="border-x border-b border-black p-0 h-[2px] leading-none"></td>
+                <td class="border-x border-b border-black p-0 h-[2px] leading-none"></td>
+                <td class="border-x border-b border-black p-0 h-[2px] leading-none"></td>
               </tr>
             </thead>
             <tbody>
               <template v-for="(g, idx) in page.grades" :key="'g-' + idx">
                 <!-- Subheader Muatan Lokal sebelum Bahasa Jawa -->
                 <tr v-if="g.kelompok === 'Muatan Lokal' && (idx === 0 || page.grades[idx-1]?.kelompok !== 'Muatan Lokal')">
-                  <td colspan="4" class="border border-black py-1 px-3 font-bold text-xs bg-slate-50 text-left">
+                  <td colspan="4" class="border border-black py-1 px-3 font-bold text-[11pt] bg-slate-50 text-left">
                     Muatan Lokal
                   </td>
                 </tr>
                 <tr>
-                  <td class="border border-black py-2 px-1 text-center align-top font-bold text-xs">{{ g.urutan }}</td>
-                  <td class="border border-black py-2 px-3 align-top font-semibold text-xs leading-snug">{{ g.nama_mapel }}</td>
-                  <td class="border border-black py-2 px-2 text-center align-middle font-bold text-xs">{{ g.nilai_akhir ?? '-' }}</td>
-                  <td class="border border-black py-2 px-3 align-top text-[10.5px] leading-relaxed text-justify">
+                  <td class="border border-black py-1 px-1 text-center align-top font-normal text-[11pt]">{{ g.urutan }}</td>
+                  <td class="border border-black py-1 px-2 text-center align-middle font-normal text-[11pt] leading-snug">{{ g.nama_mapel }}</td>
+                  <td class="border border-black py-1 px-1.5 text-center align-middle font-normal text-[11pt]">{{ g.nilai_akhir ?? '-' }}</td>
+                  <td class="border border-black py-1 px-2.5 align-top font-normal text-[11pt] leading-snug text-justify">
                     {{ g.capaian_kompetensi || '-' }}
                   </td>
                 </tr>
@@ -1460,18 +1455,18 @@ const totalMerdekaPages = computed(() => {
           <!-- JIKA HALAMAN INI MASIH CUKUP MEMUAT KOKURIKULER & EKSTRA (Seperti Halaman 3 rapor semester 1.pdf) -->
           <template v-if="page.hasKokurikulerAndEkstra">
             <!-- Box Kokurikuler (P5) -->
-            <div class="mt-4 font-sans text-xs">
+            <div class="mt-4 text-[11pt]">
               <table class="w-full border-collapse border border-black">
                 <thead>
                   <tr class="bg-slate-50 text-center font-bold">
-                    <th class="border border-black py-1 px-3 text-center uppercase tracking-wider text-xs">
+                    <th class="border border-black py-1 px-3 text-center uppercase tracking-wider text-[11pt]">
                       Kokurikuler
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="border border-black p-3 text-[10.5px] leading-relaxed text-justify">
+                    <td class="border border-black p-3 text-[11pt] leading-snug text-justify">
                       {{ defaultKokurikulerDeskripsi }}
                     </td>
                   </tr>
@@ -1480,7 +1475,7 @@ const totalMerdekaPages = computed(() => {
             </div>
 
             <!-- Tabel Ekstrakurikuler -->
-            <div class="mt-4 font-sans text-xs">
+            <div class="mt-4 text-[11pt]">
               <table class="w-full border-collapse border border-black">
                 <thead>
                   <tr class="bg-white text-center font-bold">
@@ -1491,9 +1486,9 @@ const totalMerdekaPages = computed(() => {
                 </thead>
                 <tbody>
                   <tr v-for="(e, eIdx) in resolvedMerdekaEkstra" :key="'ekstra-embed-' + eIdx">
-                    <td class="border border-black py-1.5 px-2 text-center align-top">{{ eIdx + 1 }}</td>
-                    <td class="border border-black py-1.5 px-3 align-top font-semibold">{{ e.kegiatan }}</td>
-                    <td class="border border-black py-1.5 px-3 align-top text-[11px]">{{ e.keterangan || 'Baik' }}</td>
+                    <td class="border border-black py-1.5 px-2 text-center align-top font-normal">{{ eIdx + 1 }}</td>
+                    <td class="border border-black py-1.5 px-3 align-top font-normal">{{ e.kegiatan }}</td>
+                    <td class="border border-black py-1.5 px-3 align-top font-normal text-[11pt]">{{ e.keterangan || 'Baik' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1502,33 +1497,33 @@ const totalMerdekaPages = computed(() => {
         </div>
 
         <!-- Running Footer Halaman -->
-        <div class="border-t border-slate-300 pt-1.5 flex items-center justify-between text-[10px] text-slate-600 font-sans mt-4">
+        <div class="merdeka-running-footer border-t border-slate-500 pt-1.5 flex items-center justify-between text-[11pt] text-black mt-4">
           <span>Sekolah Dasar Islam Bina Insan Mandiri Purwokerto</span>
-          <span class="font-semibold text-slate-800">{{ studentNickname }}</span>
-          <span class="font-bold text-slate-800">{{ page.pageNumber }}</span>
+          <span class="font-normal text-black">{{ studentNickname }}</span>
+          <span class="font-bold text-black">{{ page.pageNumber }}</span>
         </div>
       </div>
 
       <!-- LEMBAR TERAKHIR: PENGESAHAN, PRESENSI & TANGGAPAN ORANG TUA (Persis Halaman 4 rapor semester 1.pdf) -->
       <div
-        class="a4-page page-break report-paper bg-white p-8 sm:p-10 shadow-xl border border-slate-200 rounded-xl text-black font-sans print:shadow-none print:border-none print:p-0 print:m-0 flex flex-col justify-between min-h-[1050px]"
+        class="a4-page page-break report-paper bg-white p-8 sm:p-10 shadow-xl border border-slate-200 rounded-xl text-black text-[11pt] leading-snug print:shadow-none print:border-none print:m-0 flex flex-col justify-between min-h-[1050px]"
       >
         <div class="space-y-4">
           <!-- JIKA KOKURIKULER BELUM MUAT DI LEMBAR SEBELUMNYA, TAMPILKAN DI SINI -->
           <template v-if="!lastMerdekaPageHasKokurikuler">
             <!-- Box Kokurikuler (P5) -->
-            <div class="font-sans text-xs">
+            <div class="text-[11pt]">
               <table class="w-full border-collapse border border-black">
                 <thead>
                   <tr class="bg-slate-50 text-center font-bold">
-                    <th class="border border-black py-1 px-3 text-center uppercase tracking-wider text-xs">
+                    <th class="border border-black py-1 px-3 text-center uppercase tracking-wider text-[11pt]">
                       Kokurikuler
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="border border-black p-3 text-[10.5px] leading-relaxed text-justify">
+                    <td class="border border-black p-3 text-[11pt] leading-snug text-justify">
                       {{ defaultKokurikulerDeskripsi }}
                     </td>
                   </tr>
@@ -1537,7 +1532,7 @@ const totalMerdekaPages = computed(() => {
             </div>
 
             <!-- Tabel Ekstrakurikuler -->
-            <div class="font-sans text-xs">
+            <div class="text-[11pt]">
               <table class="w-full border-collapse border border-black">
                 <thead>
                   <tr class="bg-white text-center font-bold">
@@ -1548,9 +1543,9 @@ const totalMerdekaPages = computed(() => {
                 </thead>
                 <tbody>
                   <tr v-for="(e, eIdx) in resolvedMerdekaEkstra" :key="'ekstra-final-' + eIdx">
-                    <td class="border border-black py-1.5 px-2 text-center align-top">{{ eIdx + 1 }}</td>
-                    <td class="border border-black py-1.5 px-3 align-top font-semibold">{{ e.kegiatan }}</td>
-                    <td class="border border-black py-1.5 px-3 align-top text-[11px]">{{ e.keterangan || 'Baik' }}</td>
+                    <td class="border border-black py-1.5 px-2 text-center align-top font-normal">{{ eIdx + 1 }}</td>
+                    <td class="border border-black py-1.5 px-3 align-top font-normal">{{ e.kegiatan }}</td>
+                    <td class="border border-black py-1.5 px-3 align-top font-normal text-[11pt]">{{ e.keterangan || 'Baik' }}</td>
                   </tr>
                 </tbody>
               </table>
@@ -1558,29 +1553,29 @@ const totalMerdekaPages = computed(() => {
           </template>
 
           <!-- SIDE-BY-SIDE: KETIDAKHADIRAN & CATATAN WALI KELAS -->
-          <div class="grid grid-cols-12 gap-4 font-sans text-xs">
+          <div class="grid grid-cols-12 gap-4 text-[11pt]">
             <!-- Kiri: Ketidakhadiran -->
             <div class="col-span-5">
               <table class="w-full border-collapse border border-black">
                 <thead>
                   <tr class="bg-white text-center font-bold">
-                    <th colspan="2" class="border border-black py-1 px-2 text-center uppercase tracking-wider text-xs">
+                    <th colspan="2" class="border border-black py-1 px-2 text-center uppercase tracking-wider text-[11pt]">
                       Ketidakhadiran
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="border border-black py-1.5 px-3 font-medium">Sakit</td>
-                    <td class="border border-black py-1.5 px-3 text-center font-bold w-20">{{ props.activeReportCard.sakit ?? 0 }} hari</td>
+                    <td class="border border-black py-1.5 px-3 font-normal">Sakit</td>
+                    <td class="border border-black py-1.5 px-3 text-center font-normal w-20">{{ props.activeReportCard.sakit ?? 0 }} hari</td>
                   </tr>
                   <tr>
-                    <td class="border border-black py-1.5 px-3 font-medium">Izin</td>
-                    <td class="border border-black py-1.5 px-3 text-center font-bold w-20">{{ props.activeReportCard.izin ?? 0 }} hari</td>
+                    <td class="border border-black py-1.5 px-3 font-normal">Izin</td>
+                    <td class="border border-black py-1.5 px-3 text-center font-normal w-20">{{ props.activeReportCard.izin ?? 0 }} hari</td>
                   </tr>
                   <tr>
-                    <td class="border border-black py-1.5 px-3 font-medium">Tanpa Keterangan</td>
-                    <td class="border border-black py-1.5 px-3 text-center font-bold w-20">{{ props.activeReportCard.alpa ?? 0 }} hari</td>
+                    <td class="border border-black py-1.5 px-3 font-normal">Tanpa Keterangan</td>
+                    <td class="border border-black py-1.5 px-3 text-center font-normal w-20">{{ props.activeReportCard.alpa ?? 0 }} hari</td>
                   </tr>
                 </tbody>
               </table>
@@ -1591,14 +1586,14 @@ const totalMerdekaPages = computed(() => {
               <table class="w-full border-collapse border border-black h-full">
                 <thead>
                   <tr class="bg-white text-center font-bold">
-                    <th class="border border-black py-1 px-2 text-center uppercase tracking-wider text-xs">
+                    <th class="border border-black py-1 px-2 text-center uppercase tracking-wider text-[11pt]">
                       Catatan Wali Kelas
                     </th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <td class="border border-black p-2.5 text-[11px] leading-relaxed text-justify align-top min-h-[70px]">
+                    <td class="border border-black p-2.5 text-[11pt] leading-snug text-justify align-top min-h-[70px]">
                       {{ defaultCatatanWaliKelas }}
                     </td>
                   </tr>
@@ -1608,11 +1603,11 @@ const totalMerdekaPages = computed(() => {
           </div>
 
           <!-- BOX: TANGGAPAN ORANG TUA / WALI MURID -->
-          <div class="font-sans text-xs">
+          <div class="text-[11pt]">
             <table class="w-full border-collapse border border-black">
               <thead>
                 <tr class="bg-white text-center font-bold">
-                  <th class="border border-black py-1 px-2 text-center uppercase tracking-wider text-xs">
+                  <th class="border border-black py-1 px-2 text-center uppercase tracking-wider text-[11pt]">
                     Tanggapan Orang Tua / Wali Murid
                   </th>
                 </tr>
@@ -1626,7 +1621,7 @@ const totalMerdekaPages = computed(() => {
           </div>
 
           <!-- TITIMANGSA & TANDA TANGAN (Persis Format Resmi BIM) -->
-          <div class="font-sans text-xs pt-2">
+          <div class="text-[11pt] pt-2">
             <div class="text-right pr-12 font-medium mb-3">
               {{ props.activeReportCard.tempat_tanggal || (props.activeReportCard.semester === 'Gasal' ? 'Purwokerto, 20 Desember 2026' : 'Purwokerto, 20 Juni 2026') }}
             </div>
@@ -1635,12 +1630,12 @@ const totalMerdekaPages = computed(() => {
               <div>
                 <p class="font-medium">Orang Tua Murid</p>
                 <div class="h-16"></div>
-                <p class="border-b border-black w-44 mx-auto"></p>
+                <p class="mx-auto">(.......................................)</p>
               </div>
               <div>
                 <p class="font-medium">Wali Kelas</p>
                 <div class="h-16"></div>
-                <p class="font-bold border-b border-black w-48 mx-auto">
+                <p class="font-bold w-48 mx-auto">
                   {{ props.activeReportCard.wali_kelas_nama || 'Rasiti, S.Pd' }}
                 </p>
               </div>
@@ -1649,7 +1644,7 @@ const totalMerdekaPages = computed(() => {
             <div class="text-center">
               <p class="font-medium">Kepala Sekolah</p>
               <div class="h-16"></div>
-              <p class="font-bold border-b border-black w-56 mx-auto">
+              <p class="font-bold w-56 mx-auto">
                 {{ props.activeReportCard.kepala_sekolah_nama || 'Yuniatul Inayah, A.Md., S.Pd.' }}
               </p>
             </div>
@@ -1657,10 +1652,10 @@ const totalMerdekaPages = computed(() => {
         </div>
 
         <!-- Running Footer Lembar Terakhir -->
-        <div class="border-t border-slate-300 pt-1.5 flex items-center justify-between text-[10px] text-slate-600 font-sans mt-4">
+        <div class="merdeka-running-footer border-t border-slate-500 pt-1.5 flex items-center justify-between text-[11pt] text-black mt-4">
           <span>Sekolah Dasar Islam Bina Insan Mandiri Purwokerto</span>
-          <span class="font-semibold text-slate-800">{{ studentNickname }}</span>
-          <span class="font-bold text-slate-800">{{ totalMerdekaPages }}</span>
+          <span class="font-normal text-black">{{ studentNickname }}</span>
+          <span class="font-bold text-black">{{ totalMerdekaPages }}</span>
         </div>
       </div>
     </div>
@@ -1671,7 +1666,7 @@ const totalMerdekaPages = computed(() => {
 @media print {
   @page {
     size: A4 portrait;
-    margin: 8mm 12mm 8mm 12mm;
+    margin: 0;
   }
 
   aside,
@@ -1711,7 +1706,7 @@ const totalMerdekaPages = computed(() => {
   .report-paper {
     border: none !important;
     box-shadow: none !important;
-    padding: 0 !important;
+    padding: 10mm 14mm !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
@@ -1719,13 +1714,20 @@ const totalMerdekaPages = computed(() => {
 
   .a4-page {
     box-sizing: border-box !important;
+    position: relative !important;
     width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 0 !important;
+    height: 291mm !important;
+    min-height: 291mm !important;
+    padding: 10mm 14mm 16mm 14mm !important;
     margin: 0 !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
+  }
+
+  .merdeka-running-footer {
+    position: absolute !important;
+    bottom: 8mm !important;
+    left: 14mm !important;
+    right: 14mm !important;
+    margin-top: 0 !important;
   }
 
   .page-break {

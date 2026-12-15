@@ -18,6 +18,7 @@ use App\Models\Subject;
 use App\Models\Teacher;
 use App\Services\ActivityLogService;
 use App\Services\PeriodLockService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -2928,5 +2929,163 @@ class ReportCardController extends Controller
                 'message' => 'Gagal mengimpor Excel Buku Nilai: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Ambil daftar data Identitas Murid (cover rapor) per kelas.
+     */
+    public function studentIdentities(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'class_id' => ['required', 'exists:classes,id'],
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $this->authorizeAccess($request, $classId);
+
+        $data = $this->buildStudentIdentityRows($classId);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data identitas murid berhasil dimuat.',
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Export PDF Identitas Murid (1 siswa atau seluruh siswa dalam 1 file PDF beda halaman).
+     */
+    public function exportStudentIdentityPdf(Request $request)
+    {
+        $validated = $request->validate([
+            'class_id' => ['required', 'exists:classes,id'],
+            'student_id' => ['nullable', 'exists:students,id'],
+            'tanggal_rapor' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $this->authorizeAccess($request, $classId);
+
+        $studentId = isset($validated['student_id']) ? (int) $validated['student_id'] : null;
+        $tanggalRapor = trim((string) ($validated['tanggal_rapor'] ?? '')) ?: 'Purwokerto, 20 Desember 2026';
+
+        $data = $this->buildStudentIdentityRows($classId, $studentId);
+        if (count($data['rows']) === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tidak ada data siswa aktif untuk dicetak.',
+            ], 404);
+        }
+
+        $pdf = Pdf::loadView('pdf.student_identity_pdf', [
+            'rows' => $data['rows'],
+            'tanggalRapor' => $tanggalRapor,
+            'kepalaSekolahNama' => $data['kepala_sekolah_nama'],
+        ])->setPaper('a4', 'portrait');
+
+        if ($studentId !== null && count($data['rows']) === 1) {
+            $safeName = preg_replace('/[^A-Za-z0-9_-]/', '_', $data['rows'][0]['nama_lengkap']);
+            $filename = "Identitas_Murid_{$safeName}.pdf";
+        } else {
+            $safeClass = preg_replace('/[^A-Za-z0-9_-]/', '_', $data['class_name']);
+            $filename = "Identitas_Murid_{$safeClass}.pdf";
+        }
+
+        return $pdf->download($filename);
+    }
+
+    protected function buildStudentIdentityRows(int $classId, ?int $studentId = null): array
+    {
+        $schoolClass = SchoolClass::findOrFail($classId);
+        $schoolProfile = SchoolProfile::with('headmaster')->first();
+        $kepalaSekolahNama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.';
+
+        $query = Student::with(['religion', 'guardians'])
+            ->where('class_id', $classId)
+            ->where('status', 'aktif')
+            ->orderBy('nama_lengkap', 'asc');
+
+        if ($studentId !== null) {
+            $query->where('id', $studentId);
+        }
+
+        $students = $query->get();
+
+        $bulanIndo = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+        $formatDateIndo = function ($dateVal) use ($bulanIndo): string {
+            if (empty($dateVal)) {
+                return '-';
+            }
+            try {
+                $dt = \Carbon\Carbon::parse($dateVal);
+                return $dt->day . ' ' . ($bulanIndo[$dt->month] ?? $dt->month) . ' ' . $dt->year;
+            } catch (\Throwable $e) {
+                return (string) $dateVal;
+            }
+        };
+
+        $rows = $students->map(function ($st) use ($formatDateIndo) {
+            $guardians = $st->guardians ?? collect();
+            $findGuardian = function (string $rel) use ($guardians) {
+                return $guardians->first(function ($g) use ($rel) {
+                    $hub = strtolower((string) ($g->pivot?->hubungan ?? $g->hubungan ?? ''));
+                    return $hub === $rel;
+                });
+            };
+
+            $ayah = $findGuardian('ayah');
+            $ibu = $findGuardian('ibu');
+            $wali = $findGuardian('wali');
+            $ortuAddr = $ayah ?: $ibu;
+
+            $tempatLahir = trim((string) ($st->tempat_lahir ?? ''));
+            $tglLahirIndo = $st->tgl_lahir ? $formatDateIndo($st->tgl_lahir) : '';
+            $ttl = ($tempatLahir !== '' && $tglLahirIndo !== '')
+                ? "{$tempatLahir}, {$tglLahirIndo}"
+                : ($tempatLahir ?: ($tglLahirIndo ?: '-'));
+
+            $waliAlamatParts = array_filter([
+                $wali?->alamat_jalan,
+                $wali?->desa_kelurahan,
+                $wali?->kecamatan,
+                $wali?->kab_kota,
+            ], fn($v) => !empty(trim((string) $v)));
+
+            return [
+                'student_id' => $st->id,
+                'nama_lengkap' => $st->nama_lengkap ?: '-',
+                'nis' => $st->nis ?: '-',
+                'nisn' => $st->nisn ?: '-',
+                'ttl' => $ttl,
+                'jenis_kelamin' => $st->jenis_kelamin === 'L' ? 'Laki - Laki' : ($st->jenis_kelamin === 'P' ? 'Perempuan' : '-'),
+                'agama' => $st->religion?->nama ?: 'Islam',
+                'pendidikan_sebelumnya' => $st->asal_sekolah_tk ?: '-',
+                'alamat_murid' => $st->alamat ?: ($st->alamat_jalan ?: '-'),
+                'diterima_tanggal' => $formatDateIndo($st->tgl_masuk),
+                'nama_ayah' => $ayah?->nama_lengkap ?: '-',
+                'nama_ibu' => $ibu?->nama_lengkap ?: '-',
+                'pekerjaan_ayah' => $ayah?->pekerjaan ?: '-',
+                'pekerjaan_ibu' => $ibu?->pekerjaan ?: '-',
+                'ortu_jalan' => ($ortuAddr?->alamat_jalan ?: $st->alamat_jalan) ?: '-',
+                'ortu_kelurahan' => ($ortuAddr?->desa_kelurahan ?: $st->desa_kelurahan) ?: '-',
+                'ortu_kecamatan' => ($ortuAddr?->kecamatan ?: $st->kecamatan) ?: '-',
+                'ortu_kab_kota' => ($ortuAddr?->kab_kota ?: $st->kab_kota) ?: '-',
+                'ortu_provinsi' => ($ortuAddr?->provinsi ?: $st->provinsi) ?: '-',
+                'wali_nama' => $wali?->nama_lengkap ?: '-',
+                'wali_pekerjaan' => $wali?->pekerjaan ?: '-',
+                'wali_alamat' => count($waliAlamatParts) > 0 ? implode(', ', $waliAlamatParts) : '-',
+            ];
+        })->values()->all();
+
+        return [
+            'class_id' => $schoolClass->id,
+            'class_name' => $schoolClass->nama ?? 'Kelas',
+            'kepala_sekolah_nama' => $kepalaSekolahNama,
+            'rows' => $rows,
+        ];
     }
 }

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AcademicYearController;
 use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AnnouncementController;
 use App\Http\Controllers\Api\AksiAssessmentController;
+use App\Http\Controllers\Api\DiniyahAssessmentController;
 use App\Http\Controllers\Api\AssetController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
@@ -335,6 +336,10 @@ Route::prefix('v1')->group(function () {
             // Attendance Approvals & Correction (FR-ABS-09, FR-ABS-10)
             Route::post('/attendance/teachers/{id}/approve-leave', [TeacherAttendanceController::class, 'approveLeave']);
             Route::put('/attendance/teachers/{id}/correct', [TeacherAttendanceController::class, 'correct']);
+            Route::post('/attendance/teachers/admin-backup', [TeacherAttendanceController::class, 'adminBackup']);
+            Route::get('/attendance/teachers/schedule-settings', [TeacherAttendanceController::class, 'getScheduleSettings']);
+            Route::put('/attendance/teachers/schedule-settings', [TeacherAttendanceController::class, 'updateScheduleSettings']);
+            Route::get('/attendance/teachers/audit-logs', [TeacherAttendanceController::class, 'auditLogs']);
 
             // Announcements Management (Admin)
             Route::post('/announcements', [AnnouncementController::class, 'store']);
@@ -400,6 +405,8 @@ Route::prefix('v1')->group(function () {
             Route::post('/submit-class', [ReportCardController::class, 'submitClassForValidation']);
             Route::post('/validate-class', [ReportCardController::class, 'validateClass']);
             Route::post('/sync-class-attendance', [ReportCardController::class, 'syncClassAttendance']);
+            Route::get('/student-identity', [ReportCardController::class, 'studentIdentities']);
+            Route::get('/student-identity/export-pdf', [ReportCardController::class, 'exportStudentIdentityPdf']);
             Route::get('/{id}', [ReportCardController::class, 'show']);
             Route::put('/{id}', [ReportCardController::class, 'update']);
             Route::post('/{id}/sync-attendance', [ReportCardController::class, 'syncAttendance']);
@@ -415,6 +422,12 @@ Route::prefix('v1')->group(function () {
             Route::post('/batch', [AksiAssessmentController::class, 'saveBatch']);
             Route::get('/export', [AksiAssessmentController::class, 'exportExcel']);
             Route::post('/import', [AksiAssessmentController::class, 'importExcel']);
+        });
+
+        // Rapor Diniyah (Khusus Kelas 4 ke atas)
+        Route::middleware('role:kepala_sekolah,staf_admin,guru,pengawas')->prefix('diniyah-assessments')->group(function () {
+            Route::get('/', [DiniyahAssessmentController::class, 'index']);
+            Route::post('/batch', [DiniyahAssessmentController::class, 'saveBatch']);
         });
     });
 });

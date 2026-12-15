@@ -160,6 +160,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'pengawas'] },
   },
   {
+    path: '/admin-attendance-control',
+    name: 'admin-attendance-control',
+    component: () => import('../views/AdminAttendanceControlView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin'] },
+  },
+  {
     path: '/my-attendance-history',
     name: 'my-attendance-history',
     component: () => import('../views/MyAttendanceHistoryView.vue'),
@@ -193,6 +199,12 @@ const routes: RouteRecordRaw[] = [
     path: '/rapor-aksi',
     name: 'rapor-aksi',
     component: () => import('../views/RaporAksiView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
+  },
+  {
+    path: '/rapor-diniyah',
+    name: 'rapor-diniyah',
+    component: () => import('../views/RaporDiniyahView.vue'),
     meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
   },
   {
