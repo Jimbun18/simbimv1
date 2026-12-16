@@ -81,8 +81,8 @@ const isLockedForCurrentTeacher = computed(() => {
 // Predicate calculation
 const calculatePredicate = (score?: number | null): string => {
   if (score === null || score === undefined || isNaN(score)) return '-';
-  if (score > 92) return 'A';
-  if (score > 83) return 'B';
+  if (score >= 92) return 'A';
+  if (score >= 83) return 'B';
   if (score >= 75) return 'C';
   return 'D';
 };
@@ -1040,22 +1040,19 @@ onMounted(() => {
                 </div>
               </th>
 
-              <!-- KOLOM KHUSUS WALI KELAS: NR -->
-              <template v-if="isWaliKelas">
-                <!-- NR (NILAI RAPOR OTOMATIS RUMUS) -->
-                <th class="py-3 px-2 text-center w-28 border-r border-slate-200 bg-emerald-50 text-emerald-950 font-black">
-                  <div class="inline-flex items-center justify-center gap-1">
-                    <span>NR</span>
-                    <InfoTooltip size="xs" text="Nilai Rapor resmi: (3 × RUH + 2 × PSAS) / 5." />
-                  </div>
-                </th>
-              </template>
+              <!-- NR (NILAI RAPOR OTOMATIS RUMUS) - TAMPIL UNTUK GURU, WALI KELAS, & ADMIN -->
+              <th class="py-3 px-2 text-center w-28 border-r border-slate-200 bg-emerald-50 text-emerald-950 font-black">
+                <div class="inline-flex items-center justify-center gap-1">
+                  <span>NR</span>
+                  <InfoTooltip size="xs" text="Nilai Rapor resmi: (3 × RUH + 2 × PSAS) / 5." />
+                </div>
+              </th>
 
               <!-- PREDIKAT (TAMPIL UNTUK GURU, WALI KELAS, & ADMIN) -->
               <th class="py-3 px-2 text-center w-16 border-r border-slate-200">
                 <div class="inline-flex items-center justify-center gap-1">
                   <span>Predikat</span>
-                  <InfoTooltip size="xs" text="Kategori: A (>92), B (>83), C (≥75), D (<75)." />
+                  <InfoTooltip size="xs" text="Kategori: A (92-100), B (83-91), C (75-82), D (0-74)." />
                 </div>
               </th>
 
@@ -1151,19 +1148,16 @@ onMounted(() => {
                 />
               </td>
 
-              <!-- KOLOM WALI KELAS: NR -->
-              <template v-if="isWaliKelas">
-                <!-- Nilai Rapor (NR = 3RUH + 2PSAS : 5) Otomatis -->
-                <td class="py-2 px-2 text-center border-r border-slate-200 bg-emerald-50/40">
-                  <span
-                    class="font-mono font-black text-xs px-2.5 py-1 rounded-lg inline-block"
-                    :class="st.nilai_akhir !== null ? 'bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs' : 'text-slate-400'"
-                    :title="'NR = (3 * ' + (st.rata_uh || 0) + ' + 2 * ' + (st.nilai_sas || 0) + ') / 5'"
-                  >
-                    {{ st.nilai_akhir !== null ? st.nilai_akhir : '-' }}
-                  </span>
-                </td>
-              </template>
+              <!-- Nilai Rapor (NR = 3RUH + 2PSAS : 5) Otomatis - Tampil untuk Guru, Wali Kelas, & Admin -->
+              <td class="py-2 px-2 text-center border-r border-slate-200 bg-emerald-50/40">
+                <span
+                  class="font-mono font-black text-xs px-2.5 py-1 rounded-lg inline-block"
+                  :class="st.nilai_akhir !== null ? 'bg-emerald-100 text-emerald-950 border border-emerald-300 shadow-2xs' : 'text-slate-400'"
+                  :title="'NR = (3 * ' + (st.rata_uh || 0) + ' + 2 * ' + (st.nilai_sas || 0) + ') / 5'"
+                >
+                  {{ st.nilai_akhir !== null ? st.nilai_akhir : '-' }}
+                </span>
+              </td>
 
               <!-- Predikat (Tampil untuk Guru, Wali Kelas, & Admin) -->
               <td class="py-2 px-2 text-center border-r border-slate-200">

@@ -474,10 +474,10 @@ class ReportCardController extends Controller
                     'title' => 'Laporan Perkembangan Penguatan Karakter & Life Skill',
                     'items' => self::DEFAULT_CHARACTER_ITEMS,
                     'intervals' => [
-                        ['range' => '> 92 - 100', 'predikat' => null, 'keterangan' => 'Sangat Baik'],
-                        ['range' => '> 83 - 92', 'predikat' => null, 'keterangan' => 'Baik'],
-                        ['range' => '75 - 83', 'predikat' => null, 'keterangan' => 'Cukup'],
-                        ['range' => '< 75', 'predikat' => null, 'keterangan' => 'Kurang'],
+                        ['range' => '92 - 100', 'predikat' => null, 'keterangan' => 'Sangat Baik'],
+                        ['range' => '83 - 91', 'predikat' => null, 'keterangan' => 'Baik'],
+                        ['range' => '75 - 82', 'predikat' => null, 'keterangan' => 'Cukup'],
+                        ['range' => '0 - 74', 'predikat' => null, 'keterangan' => 'Kurang'],
                     ],
                 ],
             ],
@@ -2147,9 +2147,9 @@ class ReportCardController extends Controller
     protected function getPredicateFromScore(?float $score): ?string
     {
         if ($score === null) return null;
-        if ($score >= 85) return 'A';
-        if ($score >= 75) return 'B';
-        if ($score >= 65) return 'C';
+        if ($score >= 92) return 'A';
+        if ($score >= 83) return 'B';
+        if ($score >= 75) return 'C';
         return 'D';
     }
 
@@ -2672,7 +2672,7 @@ class ReportCardController extends Controller
             }
 
             $sheet->setCellValue("{$nrCol}{$row}", "=IF(AND({$ruhCol}{$row}<>\"\",{$psasCol}{$row}<>\"\"),ROUND((3*{$ruhCol}{$row}+2*{$psasCol}{$row})/5,0),IF({$ruhCol}{$row}<>\"\",ROUND({$ruhCol}{$row},0),IF({$psasCol}{$row}<>\"\",ROUND({$psasCol}{$row},0),\"\")))");
-            $sheet->setCellValue("{$predCol}{$row}", "=IF({$nrCol}{$row}=\"\",\"\",IF({$nrCol}{$row}>92,\"A\",IF({$nrCol}{$row}>83,\"B\",IF({$nrCol}{$row}>=75,\"C\",\"D\"))))");
+            $sheet->setCellValue("{$predCol}{$row}", "=IF({$nrCol}{$row}=\"\",\"\",IF({$nrCol}{$row}>=92,\"A\",IF({$nrCol}{$row}>=83,\"B\",IF({$nrCol}{$row}>=75,\"C\",\"D\"))))");
             $sheet->setCellValue("K{$row}", '');
             $sheet->setCellValue("{$ckCol}{$row}", $sanitize($grade?->capaian_kompetensi ?? ''));
 

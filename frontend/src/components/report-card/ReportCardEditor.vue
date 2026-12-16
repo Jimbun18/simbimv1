@@ -117,8 +117,8 @@ const getReportCardTingkat = (): number | null => {
 const calculatePredicate = (score?: number | null | string): string => {
   if (score === null || score === undefined || score === '' || isNaN(Number(score))) return '-';
   const num = Number(score);
-  if (num > 92) return 'A';
-  if (num > 83) return 'B';
+  if (num >= 92) return 'A';
+  if (num >= 83) return 'B';
   if (num >= 75) return 'C';
   return 'D';
 };
@@ -787,10 +787,10 @@ const removeExtracurricularRow = (index: number) => {
               <p class="text-xs text-emerald-100 mt-0.5">Penilaian perkembangan sikap, pembiasaan ibadah, emosi, dan kecakapan hidup</p>
             </div>
             <div class="flex items-center gap-3 text-xs font-bold">
-              <span class="bg-white/20 px-2.5 py-1 rounded-xl">A: >92-100 (Sangat Baik)</span>
-              <span class="bg-white/20 px-2.5 py-1 rounded-xl">B: >83-92 (Baik)</span>
-              <span class="bg-white/20 px-2.5 py-1 rounded-xl">C: 75-83 (Cukup)</span>
-              <span class="bg-white/20 px-2.5 py-1 rounded-xl">D: &lt;75 (Kurang)</span>
+              <span class="bg-white/20 px-2.5 py-1 rounded-xl">A: 92-100 (Sangat Baik)</span>
+              <span class="bg-white/20 px-2.5 py-1 rounded-xl">B: 83-91 (Baik)</span>
+              <span class="bg-white/20 px-2.5 py-1 rounded-xl">C: 75-82 (Cukup)</span>
+              <span class="bg-white/20 px-2.5 py-1 rounded-xl">D: 0-74 (Kurang)</span>
             </div>
           </div>
         </div>

@@ -1289,22 +1289,22 @@ const totalMerdekaPages = computed(() => {
             </thead>
             <tbody class="text-center font-semibold">
               <tr>
-                <td class="border border-black py-1 px-2">&gt; 92-100</td>
+                <td class="border border-black py-1 px-2">92-100</td>
                 <td class="border border-black py-1 px-2 font-black">A</td>
                 <td class="border border-black py-1 px-2">Sangat Baik</td>
               </tr>
               <tr>
-                <td class="border border-black py-1 px-2">&gt; 83-92</td>
+                <td class="border border-black py-1 px-2">83-91</td>
                 <td class="border border-black py-1 px-2 font-black">B</td>
                 <td class="border border-black py-1 px-2">Baik</td>
               </tr>
               <tr>
-                <td class="border border-black py-1 px-2">&ge; 75-83</td>
+                <td class="border border-black py-1 px-2">75-82</td>
                 <td class="border border-black py-1 px-2 font-black">C</td>
                 <td class="border border-black py-1 px-2">Cukup</td>
               </tr>
               <tr>
-                <td class="border border-black py-1 px-2">&lt; 75</td>
+                <td class="border border-black py-1 px-2">0-74</td>
                 <td class="border border-black py-1 px-2 font-black">D</td>
                 <td class="border border-black py-1 px-2">Kurang</td>
               </tr>
