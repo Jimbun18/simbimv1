@@ -20,6 +20,7 @@ const activeSubMenu = computed(() => (route.query.periode as string) || 'triwula
 // View state: 'list' | 'editor' | 'print'
 const currentView = ref<'list' | 'editor' | 'print'>('list')
 const printMode = ref<'print_tematik' | 'print_karakter' | 'print_raport'>('print_karakter')
+const globalTempatTanggal = ref('Purwokerto, 20 Desember 2026')
 
 const loading = ref(false)
 const message = ref<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null)
@@ -163,11 +164,15 @@ const handleOpenEditor = async (studentId: number, reportCardId?: number | null)
         semester: selectedSemester.value,
         jenis_rapor: selectedJenisRapor.value,
         periode: selectedPeriode.value,
+        tempat_tanggal: globalTempatTanggal.value || undefined,
       })
     }
 
     if (res.data.success) {
       const data = res.data.data.report_card || res.data.data
+      if (globalTempatTanggal.value.trim()) {
+        data.tempat_tanggal = globalTempatTanggal.value.trim()
+      }
       activeReportCard.value = JSON.parse(JSON.stringify(data))
       if (res.data.data.school_profile) {
         schoolProfile.value = res.data.data.school_profile
@@ -389,6 +394,7 @@ onMounted(() => {
           v-model:selected-academic-year-id="selectedAcademicYearId"
           v-model:selected-semester="selectedSemester"
           v-model:selected-periode="selectedPeriode"
+          v-model:global-tempat-tanggal="globalTempatTanggal"
           @open-editor="handleOpenEditor"
           @open-print="handleOpenPrint"
           @notify="showNotification"

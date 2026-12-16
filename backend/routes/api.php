@@ -395,6 +395,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/default-subjects', [ReportCardController::class, 'defaultSubjects']);
             Route::get('/default-templates', [ReportCardController::class, 'defaultTemplates']);
             Route::post('/initialize-class', [ReportCardController::class, 'initializeClass']);
+            Route::post('/bulk-update-date', [ReportCardController::class, 'bulkUpdateDate']);
             Route::post('/student', [ReportCardController::class, 'getOrCreateForStudent']);
             Route::get('/class-grade-book', [ReportCardController::class, 'getClassGradeBook']);
             Route::post('/class-grade-book', [ReportCardController::class, 'saveClassGradeBook']);

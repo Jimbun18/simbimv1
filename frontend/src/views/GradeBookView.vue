@@ -1040,7 +1040,7 @@ onMounted(() => {
                 </div>
               </th>
 
-              <!-- KOLOM KHUSUS WALI KELAS: NR, PREDIKAT -->
+              <!-- KOLOM KHUSUS WALI KELAS: NR -->
               <template v-if="isWaliKelas">
                 <!-- NR (NILAI RAPOR OTOMATIS RUMUS) -->
                 <th class="py-3 px-2 text-center w-28 border-r border-slate-200 bg-emerald-50 text-emerald-950 font-black">
@@ -1049,15 +1049,15 @@ onMounted(() => {
                     <InfoTooltip size="xs" text="Nilai Rapor resmi: (3 × RUH + 2 × PSAS) / 5." />
                   </div>
                 </th>
-
-                <!-- PREDIKAT -->
-                <th class="py-3 px-2 text-center w-16 border-r border-slate-200">
-                  <div class="inline-flex items-center justify-center gap-1">
-                    <span>Predikat</span>
-                    <InfoTooltip size="xs" text="Kategori: A (>92), B (>83), C (≥75), D (<75)." />
-                  </div>
-                </th>
               </template>
+
+              <!-- PREDIKAT (TAMPIL UNTUK GURU, WALI KELAS, & ADMIN) -->
+              <th class="py-3 px-2 text-center w-16 border-r border-slate-200">
+                <div class="inline-flex items-center justify-center gap-1">
+                  <span>Predikat</span>
+                  <InfoTooltip size="xs" text="Kategori: A (>92), B (>83), C (≥75), D (<75)." />
+                </div>
+              </th>
 
               <!-- CAPAIAN KOMPETENSI -->
               <th class="py-3 px-3">Capaian Kompetensi</th>
@@ -1151,7 +1151,7 @@ onMounted(() => {
                 />
               </td>
 
-              <!-- KOLOM WALI KELAS: NR, PREDIKAT -->
+              <!-- KOLOM WALI KELAS: NR -->
               <template v-if="isWaliKelas">
                 <!-- Nilai Rapor (NR = 3RUH + 2PSAS : 5) Otomatis -->
                 <td class="py-2 px-2 text-center border-r border-slate-200 bg-emerald-50/40">
@@ -1163,24 +1163,24 @@ onMounted(() => {
                     {{ st.nilai_akhir !== null ? st.nilai_akhir : '-' }}
                   </span>
                 </td>
-
-                <!-- Predikat -->
-                <td class="py-2 px-2 text-center border-r border-slate-200">
-                  <span
-                    v-if="st.predikat && st.predikat !== '-'"
-                    class="text-[10px] font-black px-2 py-0.5 rounded-md uppercase"
-                    :class="{
-                      'bg-emerald-100 text-emerald-800 border border-emerald-200': st.predikat === 'A',
-                      'bg-blue-100 text-blue-800 border border-blue-200': st.predikat === 'B',
-                      'bg-amber-100 text-amber-800 border border-amber-200': st.predikat === 'C',
-                      'bg-rose-100 text-rose-800 border border-rose-200': st.predikat === 'D',
-                    }"
-                  >
-                    {{ st.predikat }}
-                  </span>
-                  <span v-else class="text-slate-300">-</span>
-                </td>
               </template>
+
+              <!-- Predikat (Tampil untuk Guru, Wali Kelas, & Admin) -->
+              <td class="py-2 px-2 text-center border-r border-slate-200">
+                <span
+                  v-if="st.predikat && st.predikat !== '-'"
+                  class="text-[10px] font-black px-2 py-0.5 rounded-md uppercase"
+                  :class="{
+                    'bg-emerald-100 text-emerald-800 border border-emerald-200': st.predikat === 'A',
+                    'bg-blue-100 text-blue-800 border border-blue-200': st.predikat === 'B',
+                    'bg-amber-100 text-amber-800 border border-amber-200': st.predikat === 'C',
+                    'bg-rose-100 text-rose-800 border border-rose-200': st.predikat === 'D',
+                  }"
+                >
+                  {{ st.predikat }}
+                </span>
+                <span v-else class="text-slate-300">-</span>
+              </td>
 
               <!-- Capaian Kompetensi -->
               <td class="py-1.5 px-2.5 align-middle">

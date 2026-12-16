@@ -1117,13 +1117,11 @@ const removeExtracurricularRow = (index: number) => {
           </div>
 
           <div>
-            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Titimangsa Cetak</label>
-            <input
-              v-model="activeReportCard.tempat_tanggal"
-              type="text"
-              placeholder="misal: Purwokerto, 20 Desember 2025"
-              class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 focus:outline-none"
-            />
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Titimangsa Cetak (Otomatis)</label>
+            <div class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700">
+              {{ activeReportCard.tempat_tanggal || 'Purwokerto, 20 Desember 2026' }}
+            </div>
+            <p class="text-[10px] text-slate-400 mt-1">Diatur seragam untuk seluruh siswa dari halaman daftar rapor.</p>
           </div>
 
           <div>

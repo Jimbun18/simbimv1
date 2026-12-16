@@ -1441,8 +1441,8 @@ const totalMerdekaPages = computed(() => {
                   </td>
                 </tr>
                 <tr>
-                  <td class="border border-black py-1 px-1 text-center align-top font-normal text-[11pt]">{{ g.urutan }}</td>
-                  <td class="border border-black py-1 px-2 text-center align-middle font-normal text-[11pt] leading-snug">{{ g.nama_mapel }}</td>
+                  <td class="border border-black py-1 px-1 text-center align-middle font-normal text-[11pt]">{{ g.urutan }}</td>
+                  <td class="border border-black py-1 px-2 text-left align-middle font-normal text-[11pt] leading-snug">{{ g.nama_mapel }}</td>
                   <td class="border border-black py-1 px-1.5 text-center align-middle font-normal text-[11pt]">{{ g.nilai_akhir ?? '-' }}</td>
                   <td class="border border-black py-1 px-2.5 align-top font-normal text-[11pt] leading-snug text-justify">
                     {{ g.capaian_kompetensi || '-' }}
@@ -1500,7 +1500,7 @@ const totalMerdekaPages = computed(() => {
         <div class="merdeka-running-footer border-t border-slate-500 pt-1.5 flex items-center justify-between text-[11pt] text-black mt-4">
           <span>Sekolah Dasar Islam Bina Insan Mandiri Purwokerto</span>
           <span class="font-normal text-black">{{ studentNickname }}</span>
-          <span class="font-bold text-black">{{ page.pageNumber }}</span>
+          <span class="font-normal text-black">{{ page.pageNumber }}</span>
         </div>
       </div>
 
@@ -1655,7 +1655,7 @@ const totalMerdekaPages = computed(() => {
         <div class="merdeka-running-footer border-t border-slate-500 pt-1.5 flex items-center justify-between text-[11pt] text-black mt-4">
           <span>Sekolah Dasar Islam Bina Insan Mandiri Purwokerto</span>
           <span class="font-normal text-black">{{ studentNickname }}</span>
-          <span class="font-bold text-black">{{ totalMerdekaPages }}</span>
+          <span class="font-normal text-black">{{ totalMerdekaPages }}</span>
         </div>
       </div>
     </div>

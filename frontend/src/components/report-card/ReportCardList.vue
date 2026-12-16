@@ -14,6 +14,7 @@ const props = defineProps<{
   selectedAcademicYearId: string | number;
   selectedSemester: 'Gasal' | 'Genap';
   selectedPeriode: string;
+  globalTempatTanggal?: string;
 }>();
 
 const emit = defineEmits<{
@@ -21,6 +22,7 @@ const emit = defineEmits<{
   (e: 'update:selectedAcademicYearId', val: string | number): void;
   (e: 'update:selectedSemester', val: 'Gasal' | 'Genap'): void;
   (e: 'update:selectedPeriode', val: string): void;
+  (e: 'update:globalTempatTanggal', val: string): void;
   (e: 'open-editor', studentId: number, reportCardId?: number | null): void;
   (e: 'open-print', studentId: number, reportCardId: number | null): void;
   (e: 'notify', text: string, type?: 'success' | 'error' | 'warning'): void;
@@ -67,6 +69,58 @@ watch(
   },
   { immediate: true }
 );
+const savingGlobalDate = ref(false);
+const localTempatTanggal = ref(props.globalTempatTanggal || 'Purwokerto, 20 Desember 2026');
+
+const getDefaultTempatTanggal = () => {
+  if (props.currentSubMenu === 'triwulan_1' || props.currentSubMenu === 'triwulan_3') {
+    return 'Purwokerto, 4 April 2026';
+  }
+  return props.selectedSemester === 'Genap' ? 'Purwokerto, 20 Juni 2026' : 'Purwokerto, 20 Desember 2026';
+};
+
+watch(
+  () => [props.currentSubMenu, props.selectedSemester],
+  () => {
+    if (!localTempatTanggal.value) {
+      localTempatTanggal.value = getDefaultTempatTanggal();
+    }
+  },
+  { immediate: true }
+);
+
+const applyGlobalTempatTanggal = async () => {
+  if (!props.selectedClassId) {
+    emit('notify', 'Silakan pilih kelas terlebih dahulu.', 'warning');
+    return;
+  }
+  const val = localTempatTanggal.value.trim();
+  if (!val) {
+    emit('notify', 'Titimangsa cetak tidak boleh kosong.', 'warning');
+    return;
+  }
+  emit('update:globalTempatTanggal', val);
+  savingGlobalDate.value = true;
+  try {
+    const res = await api.post('/report-cards/bulk-update-date', {
+      class_id: props.selectedClassId,
+      academic_year_id: props.selectedAcademicYearId || undefined,
+      semester: props.selectedSemester,
+      jenis_rapor: props.jenisRapor,
+      periode: props.selectedPeriode,
+      tempat_tanggal: val,
+    });
+    if (res.data.success) {
+      emit('notify', res.data.message, 'success');
+      await loadClassReports();
+    }
+  } catch (err: any) {
+    emit('notify', 'Gagal menyimpan titimangsa cetak: ' + (err.response?.data?.message || err.message), 'error');
+  } finally {
+    savingGlobalDate.value = false;
+  }
+};
+
 const syncingAttendance = ref(false);
 const lastSyncResult = ref<any | null>(null);
 
@@ -278,6 +332,12 @@ const loadClassReports = async () => {
     });
     if (res.data.success) {
       classReportData.value = res.data.data;
+      const firstSaved = (res.data.data?.students || []).find(
+        (st: any) => st.tempat_tanggal && String(st.tempat_tanggal).trim() !== ''
+      )?.tempat_tanggal;
+      const resolved = firstSaved || getDefaultTempatTanggal();
+      localTempatTanggal.value = resolved;
+      emit('update:globalTempatTanggal', resolved);
     }
   } catch (err: any) {
     emit('notify', 'Gagal mengambil data rapor kelas: ' + (err.response?.data?.message || err.message), 'error');
@@ -316,6 +376,7 @@ const handleInitializeClass = async (overwrite = false) => {
       jenis_rapor: props.jenisRapor,
       periode: props.selectedPeriode,
       overwrite_existing: overwrite,
+      tempat_tanggal: localTempatTanggal.value.trim() || undefined,
     });
     if (res.data.success) {
       emit('notify', res.data.message, 'success');
@@ -648,6 +709,31 @@ defineExpose({
             </option>
           </select>
         </div>
+      </div>
+
+      <!-- Titimangsa Cetak Otomatis Semua Siswa -->
+      <div class="flex flex-col sm:flex-row sm:items-end gap-3 pt-3 border-t border-slate-100">
+        <div class="flex-1 max-w-md">
+          <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">
+            Titimangsa Cetak (Otomatis Semua Rapor Siswa)
+          </label>
+          <input
+            v-model="localTempatTanggal"
+            type="text"
+            :disabled="auth.isReadOnly"
+            placeholder="misal: Purwokerto, 20 Desember 2026"
+            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 disabled:opacity-60"
+          />
+        </div>
+        <button
+          v-if="!auth.isReadOnly"
+          type="button"
+          @click="applyGlobalTempatTanggal"
+          :disabled="savingGlobalDate || !selectedClassId"
+          class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          {{ savingGlobalDate ? 'Menerapkan...' : 'Terapkan ke Semua Rapor' }}
+        </button>
       </div>
 
       <!-- Action Row: Search & Actions -->

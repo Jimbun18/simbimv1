@@ -416,6 +416,7 @@ class ReportCardController extends Controller
                 ] : null,
                 'catatan_wali_kelas' => $rc?->catatan_wali_kelas,
                 'kokurikuler_tema' => $rc?->kokurikuler_tema,
+                'tempat_tanggal' => $rc?->tempat_tanggal,
                 'updated_at' => $rc?->updated_at?->format('d/m/Y H:i'),
             ];
         });
@@ -946,7 +947,7 @@ class ReportCardController extends Controller
                 'jenis_rapor' => $jenisRapor,
                 'periode' => $periode,
                 'fase' => $fase,
-                'tempat_tanggal' => 'Purwokerto, ' . now()->isoFormat('D MMMM Y'),
+                'tempat_tanggal' => trim((string) $request->input('tempat_tanggal', '')) ?: ('Purwokerto, ' . now()->isoFormat('D MMMM Y')),
                 'wali_kelas_nama' => $schoolClass?->homeroomTeacher?->nama_lengkap ?? '-',
                 'wali_kelas_nip' => $schoolClass?->homeroomTeacher?->nip ?? '-',
                 'kepala_sekolah_nama' => $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.',
@@ -3087,5 +3088,57 @@ class ReportCardController extends Controller
             'kepala_sekolah_nama' => $kepalaSekolahNama,
             'rows' => $rows,
         ];
+    }
+
+    /**
+     * Perbarui Titimangsa Cetak (tempat_tanggal) secara massal untuk seluruh rapor dalam satu kelas & periode.
+     */
+    public function bulkUpdateDate(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'class_id' => ['required', 'exists:classes,id'],
+            'academic_year_id' => ['nullable', 'exists:academic_years,id'],
+            'semester' => ['required', 'string'],
+            'jenis_rapor' => ['required', 'string'],
+            'periode' => ['nullable', 'string'],
+            'tempat_tanggal' => ['required', 'string', 'max:120'],
+        ]);
+
+        $classId = (int) $validated['class_id'];
+        $this->authorizeAccess($request, $classId);
+
+        $academicYearId = !empty($validated['academic_year_id'])
+            ? (int) $validated['academic_year_id']
+            : AcademicYear::getActive()?->id;
+
+        if (!$academicYearId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tahun ajaran aktif tidak ditemukan.',
+            ], 422);
+        }
+
+        $semester = strtolower($validated['semester']) === 'genap' ? 'Genap' : 'Gasal';
+        $jenisRapor = $validated['jenis_rapor'];
+        $periode = $validated['periode'] ?? ($semester === 'Genap' ? 'Semester Genap' : 'Semester Gasal');
+        $tempatTanggal = trim($validated['tempat_tanggal']);
+
+        $updated = ReportCard::where('class_id', $classId)
+            ->where('academic_year_id', $academicYearId)
+            ->where('semester', $semester)
+            ->where('jenis_rapor', $jenisRapor)
+            ->where('periode', $periode)
+            ->update(['tempat_tanggal' => $tempatTanggal]);
+
+        return response()->json([
+            'success' => true,
+            'message' => $updated > 0
+                ? "Titimangsa cetak berhasil diterapkan ke {$updated} rapor siswa."
+                : 'Titimangsa cetak disimpan (belum ada draf rapor siswa di kelas ini).',
+            'data' => [
+                'updated_count' => $updated,
+                'tempat_tanggal' => $tempatTanggal,
+            ],
+        ]);
     }
 }
