@@ -46,7 +46,7 @@ const subjectOverview = ref<Record<string, any>>({});
 const showOverviewPanel = ref<boolean>(true);
 
 // Dynamic UH Columns (Default 3 sesuai permintaan user)
-const uhColumnsCount = ref<number>(3);
+const uhColumnsCount = ref<number>(6);
 
 // Data State
 const students = ref<any[]>([]);
@@ -228,15 +228,15 @@ const renderActiveSubjectGrades = () => {
 
   const rawStudents = rawStudentsData.value || [];
 
-  // Cari jumlah UH terbanyak yang pernah disimpan untuk mapel terpilih (minimal 3 sesuai default)
-  let maxSavedUH = 3;
+  // Cari jumlah UH terbanyak yang pernah disimpan untuk mapel terpilih (minimal 6 sesuai default)
+  let maxSavedUH = 6;
   rawStudents.forEach((st: any) => {
     const eg = st.grades?.[selectedSubjectName.value];
     if (eg && Array.isArray(eg.nilai_uh)) {
       maxSavedUH = Math.max(maxSavedUH, eg.nilai_uh.length);
     }
   });
-  uhColumnsCount.value = Math.max(3, maxSavedUH);
+  uhColumnsCount.value = Math.max(6, maxSavedUH);
 
   students.value = rawStudents.map((st: any) => {
     const existingGrade = st.grades?.[selectedSubjectName.value] || {};
@@ -314,33 +314,6 @@ const loadGradeBook = async () => {
 // Select Subject Helper
 const selectSubject = (subjName: string) => {
   selectedSubjectName.value = subjName;
-};
-
-// Dynamic UH column controls
-const addUHColumn = () => {
-  if (isLockedForCurrentTeacher.value) return;
-  uhColumnsCount.value++;
-  students.value.forEach((st) => {
-    if (!st.nilai_uh) st.nilai_uh = [];
-    st.nilai_uh.push(null);
-  });
-  showNotification(`Kolom UH ${uhColumnsCount.value} berhasil ditambahkan.`, 'success');
-};
-
-const removeUHColumn = () => {
-  if (isLockedForCurrentTeacher.value) return;
-  if (uhColumnsCount.value <= 3) {
-    showNotification('Default kolom Ulangan Harian minimal 3 (UH 1 s/d UH 3).', 'warning');
-    return;
-  }
-  uhColumnsCount.value--;
-  students.value.forEach((st) => {
-    if (st.nilai_uh && st.nilai_uh.length > uhColumnsCount.value) {
-      st.nilai_uh.pop();
-    }
-    calculateStudentGrade(st);
-  });
-  showNotification(`Kolom UH dikurangi menjadi ${uhColumnsCount.value} kolom.`, 'success');
 };
 
 // Save Grade Book to Database (save_draft | submit_to_homeroom | reopen)
@@ -688,35 +661,12 @@ onMounted(() => {
 
       <!-- ACTION ROW: DYNAMIC UH COLUMNS & SAVE/SUBMIT BUTTONS -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
-        <!-- UH Column Controller -->
+        <!-- UH Column Info -->
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-xs font-bold text-slate-700">Kolom Nilai Ulangan Harian:</span>
           <span class="px-2 py-0.5 rounded-md font-mono font-black text-xs bg-amber-100 text-amber-900 border border-amber-300">
             UH 1 s/d UH {{ uhColumnsCount }}
           </span>
-
-          <div v-if="!isLockedForCurrentTeacher" class="inline-flex items-center gap-1.5 ml-1">
-            <button
-              type="button"
-              @click="addUHColumn"
-              class="px-2.5 py-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
-              title="Tambah kolom nilai Ulangan Harian (UH)"
-            >
-              <span>+</span>
-              <span>Tambah Kolom UH</span>
-            </button>
-
-            <button
-              v-if="uhColumnsCount > 3"
-              type="button"
-              @click="removeUHColumn"
-              class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer shadow-2xs"
-              title="Hapus kolom UH terakhir (minimal 3)"
-            >
-              <span>&minus;</span>
-              <span>Kurang Kolom</span>
-            </button>
-          </div>
         </div>
 
         <!-- SAVE & SUBMISSION BUTTONS -->

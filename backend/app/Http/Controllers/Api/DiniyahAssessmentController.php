@@ -63,11 +63,11 @@ class DiniyahAssessmentController extends Controller
                     'alpa' => ['s1' => null, 's2' => null],
                 ],
                 'personality' => $a?->personality ?? [
-                    'kelakuan' => ['s1' => 'Baik', 's2' => 'Baik'],
-                    'kebersihan' => ['s1' => 'Baik', 's2' => 'Baik'],
-                    'kerajinan' => ['s1' => 'Baik', 's2' => 'Baik'],
+                    'kelakuan' => ['s1' => 'Baik', 's2' => ''],
+                    'kebersihan' => ['s1' => 'Baik', 's2' => ''],
+                    'kerajinan' => ['s1' => 'Baik', 's2' => ''],
                 ],
-                'keputusan' => $a?->keputusan ?? 'naik',
+                'keputusan' => $a?->keputusan ?? '',
                 'keputusan_kelas' => $a?->keputusan_kelas ?? '',
                 'kepala_madrasah_nama' => $a?->kepala_madrasah_nama ?? '',
                 'tanggal_rapor' => $a?->tanggal_rapor ?? '',
@@ -75,11 +75,7 @@ class DiniyahAssessmentController extends Controller
         })->values();
 
         $waliName = $schoolClass->homeroomTeacher
-            ? trim(implode(' ', array_filter([
-                $schoolClass->homeroomTeacher->gelar_depan,
-                $schoolClass->homeroomTeacher->nama_lengkap,
-                $schoolClass->homeroomTeacher->gelar_belakang,
-            ])))
+            ? trim((string) $schoolClass->homeroomTeacher->nama_lengkap)
             : '';
 
         return response()->json([
@@ -92,7 +88,7 @@ class DiniyahAssessmentController extends Controller
                     'wali_kelas_nama' => $waliName,
                 ],
                 'academic_year' => $academicYear ? ['id' => $academicYear->id, 'nama' => $academicYear->nama] : null,
-                'madrasah_nama' => $schoolProfile?->nama_sekolah ?: 'Madrasah Diniyah Takmiliyah SDI Bina Insan Mandiri',
+                'madrasah_nama' => 'Madrasah Diniyah Al Qudsy',
                 'subjects' => self::SUBJECTS,
                 'students' => $rows,
             ],
@@ -138,7 +134,7 @@ class DiniyahAssessmentController extends Controller
                         'scores' => $rec['scores'] ?? [],
                         'attendance' => $rec['attendance'] ?? [],
                         'personality' => $rec['personality'] ?? [],
-                        'keputusan' => $rec['keputusan'] ?? 'naik',
+                        'keputusan' => !empty($rec['keputusan']) ? $rec['keputusan'] : null,
                         'keputusan_kelas' => $rec['keputusan_kelas'] ?? null,
                         'kepala_madrasah_nama' => $rec['kepala_madrasah_nama'] ?? null,
                         'tanggal_rapor' => $rec['tanggal_rapor'] ?? null,

@@ -3,6 +3,7 @@ import { ref, computed, onMounted, watch, nextTick } from 'vue';
 import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showSuccess, showError } from '../services/swal';
+import logoAlQudsyImg from '../assets/logo-alqudsy.jpg';
 
 const auth = useAuthStore();
 
@@ -43,7 +44,7 @@ const subjects = ref<DiniyahSubject[]>([]);
 const students = ref<DiniyahStudentRow[]>([]);
 const currentClass = ref<any>(null);
 const currentAcademicYearName = ref('');
-const madrasahNama = ref('Madrasah Diniyah Takmiliyah SDI Bina Insan Mandiri');
+const madrasahNama = ref('Madrasah Diniyah Al Qudsy');
 
 const globalTanggalRapor = ref('Purwokerto, 20 Juni 2026');
 const globalKepalaMadrasah = ref('');
@@ -182,11 +183,11 @@ const loadDiniyah = async () => {
             alpa: { s1: st.attendance?.alpa?.s1 ?? null, s2: st.attendance?.alpa?.s2 ?? null },
           },
           personality: {
-            kelakuan: { s1: st.personality?.kelakuan?.s1 || 'Baik', s2: st.personality?.kelakuan?.s2 || 'Baik' },
-            kebersihan: { s1: st.personality?.kebersihan?.s1 || 'Baik', s2: st.personality?.kebersihan?.s2 || 'Baik' },
-            kerajinan: { s1: st.personality?.kerajinan?.s1 || 'Baik', s2: st.personality?.kerajinan?.s2 || 'Baik' },
+            kelakuan: { s1: st.personality?.kelakuan?.s1 || 'Baik', s2: st.personality?.kelakuan?.s2 || '' },
+            kebersihan: { s1: st.personality?.kebersihan?.s1 || 'Baik', s2: st.personality?.kebersihan?.s2 || '' },
+            kerajinan: { s1: st.personality?.kerajinan?.s1 || 'Baik', s2: st.personality?.kerajinan?.s2 || '' },
           },
-          keputusan: st.keputusan || 'naik',
+          keputusan: st.keputusan || '',
           keputusan_kelas: st.keputusan_kelas || '',
           kepala_madrasah_nama: st.kepala_madrasah_nama || '',
           tanggal_rapor: st.tanggal_rapor || '',
@@ -217,8 +218,8 @@ const saveAll = async () => {
         scores: st.scores,
         attendance: st.attendance,
         personality: st.personality,
-        keputusan: st.keputusan,
-        keputusan_kelas: st.keputusan_kelas || defaultNextClass.value,
+        keputusan: st.keputusan || null,
+        keputusan_kelas: st.keputusan ? (st.keputusan_kelas || (st.keputusan === 'naik' ? defaultNextClass.value : null)) : (st.keputusan_kelas || null),
         kepala_madrasah_nama: globalKepalaMadrasah.value.trim() || null,
         tanggal_rapor: globalTanggalRapor.value.trim() || null,
       })),
@@ -242,6 +243,13 @@ const saveFromModal = async () => {
 const triggerPrint = async (list: DiniyahStudentRow[]) => {
   printStudents.value = list;
   await nextTick();
+  const img = new Image();
+  img.src = logoAlQudsyImg;
+  try {
+    await img.decode();
+  } catch {
+    // ignore decode error and proceed to print
+  }
   setTimeout(() => {
     window.print();
   }, 150);
@@ -252,6 +260,8 @@ watch([selectedClassId, selectedAcademicYearId], () => {
 });
 
 onMounted(() => {
+  const preload = new Image();
+  preload.src = logoAlQudsyImg;
   fetchMasterData();
 });
 </script>
@@ -353,8 +363,15 @@ onMounted(() => {
                 <td class="py-3 px-3 text-center font-bold text-slate-800">{{ getRowStats(st).avg2 ?? '-' }}</td>
                 <td class="py-3 px-3 text-center font-black text-emerald-700">{{ getRowStats(st).avgAll ?? '-' }}</td>
                 <td class="py-3 px-3 text-center">
-                  <span class="px-2.5 py-1 rounded-full text-[11px] font-bold" :class="st.keputusan === 'tinggal' ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'">
-                    {{ st.keputusan === 'tinggal' ? 'Tinggal Kelas' : `Naik (${st.keputusan_kelas || defaultNextClass})` }}
+                  <span
+                    class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    :class="st.keputusan === 'tinggal'
+                      ? 'bg-rose-100 text-rose-800'
+                      : st.keputusan === 'naik'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-slate-100 text-slate-600'"
+                  >
+                    {{ st.keputusan === 'tinggal' ? 'Tinggal Kelas' : st.keputusan === 'naik' ? `Naik (${st.keputusan_kelas || defaultNextClass})` : 'Belum Ditentukan' }}
                   </span>
                 </td>
                 <td class="py-3 px-3 text-right whitespace-nowrap">
@@ -439,6 +456,7 @@ onMounted(() => {
             <div>
               <label class="block font-bold text-slate-600 mb-1">Keputusan Kenaikan</label>
               <select v-model="editingStudent.keputusan" :disabled="auth.isReadOnly" class="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold">
+                <option value="">-- Kosong / Belum Ditentukan (Semester 1) --</option>
                 <option value="naik">Naik Kelas / Lulus</option>
                 <option value="tinggal">Tinggal di Kelas</option>
               </select>
@@ -464,29 +482,49 @@ onMounted(() => {
       <div
         v-for="(st, pIdx) in printStudents"
         :key="`print-${st.student_id}`"
-        class="px-[14mm] py-[10mm]"
+        class="relative min-h-[297mm] px-[14mm] py-[10mm]"
         :class="pIdx < printStudents.length - 1 ? 'break-after-page' : ''"
       >
+        <!-- Watermark Logo Al Qudsy -->
+        <div class="pointer-events-none select-none absolute inset-0 flex items-center justify-center pb-[36mm] z-0">
+          <img
+            :src="logoAlQudsyImg"
+            alt=""
+            class="w-[155mm] h-[155mm] object-contain opacity-[0.10] mix-blend-multiply"
+          />
+        </div>
+
+        <div class="relative z-10">
         <div class="text-center mb-4">
           <div class="text-[15pt] font-bold text-emerald-900" dir="rtl">لَفُوْرَانْ هَسِيْلْ بَلَاجَرْ سَنْتْرِي</div>
           <div class="text-[13pt] font-bold tracking-wide text-emerald-900">LAPORAN HASIL BELAJAR SANTRI</div>
         </div>
 
-        <div class="grid grid-cols-[1.35fr_1fr] gap-4 text-[10pt] mb-2">
-          <table class="w-full border-collapse">
-            <tbody>
-              <tr><td class="w-48 py-[1px] align-top font-semibold whitespace-nowrap pr-2">Nama Santri / <span dir="rtl">نَامَا سَنْتْرِي</span></td><td class="w-3 align-top">:</td><td class="align-top font-bold">{{ st.nama_lengkap }}</td></tr>
-              <tr><td class="py-[1px] align-top font-semibold whitespace-nowrap pr-2">Nomor Induk / <span dir="rtl">نُوْمُوْرْ إِنْدُوْكْ</span></td><td class="align-top">:</td><td class="align-top">{{ st.nis }} / {{ st.nisn }}</td></tr>
-              <tr><td class="py-[1px] align-top font-semibold whitespace-nowrap pr-2">Madrasah Diniyah Takmiliyah</td><td class="align-top">:</td><td class="align-top leading-snug">{{ madrasahNama }}</td></tr>
-            </tbody>
-          </table>
-          <table class="w-full border-collapse">
-            <tbody>
-              <tr><td class="w-40 py-[1px] align-top font-semibold whitespace-nowrap pr-2">Kelas / <span dir="rtl">كَلَاسْ</span></td><td class="w-3 align-top">:</td><td class="align-top font-bold">{{ currentClass?.nama }}</td></tr>
-              <tr><td class="py-[1px] align-top font-semibold whitespace-nowrap pr-2">Tahun Pelajaran / <span dir="rtl">تَاهُوْنْ فَلَاجَارَانْ</span></td><td class="align-top">:</td><td class="align-top">{{ currentAcademicYearName }}</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <table class="w-full border-collapse text-[10pt] mb-2">
+          <tbody>
+            <tr>
+              <td class="w-44 py-[1px] align-top font-semibold whitespace-nowrap pr-2">Nama Santri / <span dir="rtl">نَامَا سَنْتْرِي</span></td>
+              <td class="w-3 py-[1px] align-top text-center">:</td>
+              <td class="py-[1px] align-top pr-8">{{ st.nama_lengkap }}</td>
+              <td class="w-40 py-[1px] align-top font-semibold whitespace-nowrap pl-6 pr-2">Kelas / <span dir="rtl">كَلَاسْ</span></td>
+              <td class="w-3 py-[1px] align-top text-center">:</td>
+              <td class="w-24 py-[1px] align-top whitespace-nowrap">{{ (currentClass?.nama || '').replace(/^kelas\s+/i, '') }}</td>
+            </tr>
+            <tr>
+              <td class="py-[1px] align-top font-semibold whitespace-nowrap pr-2">Nomor Induk / <span dir="rtl">نُوْمُوْرْ إِنْدُوْكْ</span></td>
+              <td class="py-[1px] align-top text-center">:</td>
+              <td class="py-[1px] align-top pr-8">{{ st.nisn || '-' }}</td>
+              <td class="py-[1px] align-top font-semibold whitespace-nowrap pl-6 pr-2">Tahun Pelajaran / <span dir="rtl">تَاهُوْنْ فَلَاجَارَانْ</span></td>
+              <td class="py-[1px] align-top text-center">:</td>
+              <td class="py-[1px] align-top whitespace-nowrap">{{ currentAcademicYearName }}</td>
+            </tr>
+            <tr>
+              <td class="py-[1px] align-top font-semibold whitespace-nowrap pr-2">Madrasah Diniyah Takmiliyah</td>
+              <td class="py-[1px] align-top text-center">:</td>
+              <td colspan="4" class="py-[1px] align-top leading-snug">{{ madrasahNama }}</td>
+            </tr>
+          </tbody>
+        </table>
 
         <!-- Tabel Nilai Utuh -->
         <table class="w-full border-collapse border border-black text-[9.5pt] mb-3">
@@ -581,8 +619,8 @@ onMounted(() => {
           <div class="font-bold mb-1">KEPUTUSAN / <span dir="rtl">كَفُوْتُوْسَانْ</span> :</div>
           <div>Berdasarkan hasil yang dicapai pada Semester 1 dan 2, santri ditetapkan :</div>
           <div class="mt-1 flex items-center gap-8">
-            <span>[ {{ st.keputusan !== 'tinggal' ? '✓' : ' ' }} ] Naik ke kelas : {{ st.keputusan !== 'tinggal' ? (st.keputusan_kelas || defaultNextClass) : '...................' }}</span>
-            <span>[ {{ st.keputusan === 'tinggal' ? '✓' : ' ' }} ] Tinggal di kelas : {{ st.keputusan === 'tinggal' ? (st.keputusan_kelas || currentClass?.nama) : '...................' }}</span>
+            <span>[ {{ st.keputusan === 'naik' ? '✓' : '&nbsp;&nbsp;' }} ] Naik ke kelas : {{ st.keputusan === 'naik' ? (st.keputusan_kelas || defaultNextClass) : '...................' }}</span>
+            <span>[ {{ st.keputusan === 'tinggal' ? '✓' : '&nbsp;&nbsp;' }} ] Tinggal di kelas : {{ st.keputusan === 'tinggal' ? (st.keputusan_kelas || currentClass?.nama) : '...................' }}</span>
           </div>
         </div>
 
@@ -592,13 +630,13 @@ onMounted(() => {
             <div class="mt-4">Mengetahui,</div>
             <div>Kepala Madrasah Diniyah Takmiliyah</div>
             <div class="h-14"></div>
-            <div class="font-bold underline">{{ globalKepalaMadrasah || '( ........................................ )' }}</div>
+            <div>{{ globalKepalaMadrasah || '( ........................................ )' }}</div>
           </div>
           <div>
             <div>{{ globalTanggalRapor }}</div>
             <div>Wali Kelas</div>
             <div class="h-14"></div>
-            <div class="font-bold underline">{{ currentClass?.wali_kelas_nama || '( ........................................ )' }}</div>
+            <div>{{ currentClass?.wali_kelas_nama || '( ........................................ )' }}</div>
           </div>
           <div>
             <div class="mt-4">Mengetahui,</div>
@@ -606,6 +644,7 @@ onMounted(() => {
             <div class="h-14"></div>
             <div>( ........................................ )</div>
           </div>
+        </div>
         </div>
       </div>
     </div>

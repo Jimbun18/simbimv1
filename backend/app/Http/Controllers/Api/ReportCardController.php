@@ -2585,7 +2585,7 @@ class ReportCardController extends Controller
             ->get()
             ->keyBy('student_id');
 
-        $maxUh = 3;
+        $maxUh = 6;
         foreach ($students as $st) {
             $grade = $reportCards->get($st->id)?->grades?->first();
             if ($grade && is_array($grade->nilai_uh)) {
@@ -2673,7 +2673,6 @@ class ReportCardController extends Controller
 
             $sheet->setCellValue("{$nrCol}{$row}", "=IF(AND({$ruhCol}{$row}<>\"\",{$psasCol}{$row}<>\"\"),ROUND((3*{$ruhCol}{$row}+2*{$psasCol}{$row})/5,0),IF({$ruhCol}{$row}<>\"\",ROUND({$ruhCol}{$row},0),IF({$psasCol}{$row}<>\"\",ROUND({$psasCol}{$row},0),\"\")))");
             $sheet->setCellValue("{$predCol}{$row}", "=IF({$nrCol}{$row}=\"\",\"\",IF({$nrCol}{$row}>=92,\"A\",IF({$nrCol}{$row}>=83,\"B\",IF({$nrCol}{$row}>=75,\"C\",\"D\"))))");
-            $sheet->setCellValue("K{$row}", '');
             $sheet->setCellValue("{$ckCol}{$row}", $sanitize($grade?->capaian_kompetensi ?? ''));
 
             $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
