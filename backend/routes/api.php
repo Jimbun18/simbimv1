@@ -429,6 +429,8 @@ Route::prefix('v1')->group(function () {
         Route::middleware('role:kepala_sekolah,staf_admin,guru,pengawas')->prefix('diniyah-assessments')->group(function () {
             Route::get('/', [DiniyahAssessmentController::class, 'index']);
             Route::post('/batch', [DiniyahAssessmentController::class, 'saveBatch']);
+            Route::get('/export', [DiniyahAssessmentController::class, 'exportExcel']);
+            Route::post('/import', [DiniyahAssessmentController::class, 'importExcel']);
         });
     });
 });

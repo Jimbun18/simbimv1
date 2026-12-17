@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showSuccess, showError } from '../services/swal';
@@ -51,6 +51,13 @@ const globalKepalaMadrasah = ref('');
 
 const loading = ref(false);
 const saving = ref(false);
+const autoSaveStatus = ref<'idle' | 'saving' | 'saved' | 'error'>('idle');
+const isHydrating = ref(false);
+let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+const exporting = ref(false);
+const importing = ref(false);
+const activeInputSemester = ref<'s1' | 's2'>('s1');
+const importInputRef = ref<HTMLInputElement | null>(null);
 const editingStudent = ref<DiniyahStudentRow | null>(null);
 const printStudents = ref<DiniyahStudentRow[]>([]);
 
@@ -155,6 +162,7 @@ const loadDiniyah = async () => {
       },
     });
     if (res.data?.success) {
+      isHydrating.value = true;
       const d = res.data.data;
       currentClass.value = d.class;
       currentAcademicYearName.value = d.academic_year?.nama || '';
@@ -198,17 +206,29 @@ const loadDiniyah = async () => {
       if (firstDate) globalTanggalRapor.value = firstDate;
       const firstKep = students.value.find((s) => s.kepala_madrasah_nama?.trim())?.kepala_madrasah_nama;
       if (firstKep) globalKepalaMadrasah.value = firstKep;
+      autoSaveStatus.value = 'idle';
+      await nextTick();
+      isHydrating.value = false;
     }
   } catch (err: any) {
+    isHydrating.value = false;
     showError('Gagal Memuat Rapor Diniyah', err);
   } finally {
     loading.value = false;
   }
 };
 
-const saveAll = async () => {
+const saveAll = async (silent = false) => {
   if (!selectedClassId.value || auth.isReadOnly || students.value.length === 0) return;
-  saving.value = true;
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  if (silent) {
+    autoSaveStatus.value = 'saving';
+  } else {
+    saving.value = true;
+  }
   try {
     const res = await api.post('/diniyah-assessments/batch', {
       class_id: selectedClassId.value,
@@ -225,19 +245,104 @@ const saveAll = async () => {
       })),
     });
     if (res.data?.success) {
-      showSuccess('Berhasil Disimpan', res.data.message);
-      await loadDiniyah();
+      autoSaveStatus.value = 'saved';
+      if (!silent) {
+        showSuccess('Berhasil Disimpan', res.data.message);
+        await loadDiniyah();
+      }
     }
   } catch (err: any) {
-    showError('Gagal Menyimpan Rapor Diniyah', err);
+    if (silent) {
+      autoSaveStatus.value = 'error';
+    } else {
+      showError('Gagal Menyimpan Rapor Diniyah', err);
+    }
   } finally {
-    saving.value = false;
+    if (!silent) {
+      saving.value = false;
+    }
   }
 };
+
+watch(
+  [students, globalTanggalRapor, globalKepalaMadrasah],
+  () => {
+    if (isHydrating.value || loading.value || saving.value || auth.isReadOnly || students.value.length === 0) {
+      return;
+    }
+    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => {
+      saveAll(true);
+    }, 1200);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+});
 
 const saveFromModal = async () => {
   editingStudent.value = null;
   await saveAll();
+};
+
+const handleExport = async () => {
+  if (!selectedClassId.value) return;
+  exporting.value = true;
+  try {
+    const res = await api.get('/diniyah-assessments/export', {
+      params: {
+        class_id: selectedClassId.value,
+        academic_year_id: selectedAcademicYearId.value || undefined,
+      },
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([res.data]));
+    const link = document.createElement('a');
+    const safeClass = (currentClass.value?.nama || 'Kelas').replace(/[^A-Za-z0-9_-]/g, '_');
+    link.href = url;
+    link.setAttribute('download', `Rapor_Diniyah_${safeClass}.xlsx`);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  } catch (err: any) {
+    showError('Gagal Export Excel', err);
+  } finally {
+    exporting.value = false;
+  }
+};
+
+const triggerImport = () => {
+  importInputRef.value?.click();
+};
+
+const handleImportFile = async (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file || !selectedClassId.value) return;
+  importing.value = true;
+  try {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('class_id', String(selectedClassId.value));
+    if (selectedAcademicYearId.value) {
+      formData.append('academic_year_id', String(selectedAcademicYearId.value));
+    }
+    const res = await api.post('/diniyah-assessments/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    if (res.data?.success) {
+      showSuccess('Import Berhasil', res.data.message);
+      await loadDiniyah();
+    }
+  } catch (err: any) {
+    showError('Gagal Import Excel', err);
+  } finally {
+    importing.value = false;
+    input.value = '';
+  }
 };
 
 const triggerPrint = async (list: DiniyahStudentRow[]) => {
@@ -284,6 +389,30 @@ onMounted(() => {
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <input
+          ref="importInputRef"
+          type="file"
+          accept=".xlsx,.xls"
+          class="hidden"
+          @change="handleImportFile"
+        />
+        <button
+          type="button"
+          @click="handleExport"
+          :disabled="exporting || loading || !selectedClassId"
+          class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer disabled:opacity-50"
+        >
+          {{ exporting ? 'Mengunduh...' : '📥 Export Excel / Template' }}
+        </button>
+        <button
+          v-if="!auth.isReadOnly"
+          type="button"
+          @click="triggerImport"
+          :disabled="importing || loading || !selectedClassId"
+          class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
+        >
+          {{ importing ? 'Mengimpor...' : '📤 Import Excel Kelas' }}
+        </button>
         <button
           type="button"
           @click="triggerPrint(students)"
@@ -292,10 +421,21 @@ onMounted(() => {
         >
           🖨️ Cetak Semua ({{ students.length }})
         </button>
+        <span
+          v-if="!auth.isReadOnly && autoSaveStatus !== 'idle'"
+          class="text-[11px] font-semibold px-2.5 py-1 rounded-full"
+          :class="{
+            'bg-amber-50 text-amber-700 border border-amber-200': autoSaveStatus === 'saving',
+            'bg-emerald-50 text-emerald-700 border border-emerald-200': autoSaveStatus === 'saved',
+            'bg-rose-50 text-rose-700 border border-rose-200': autoSaveStatus === 'error',
+          }"
+        >
+          {{ autoSaveStatus === 'saving' ? 'Menyimpan otomatis...' : autoSaveStatus === 'saved' ? 'Tersimpan otomatis ✓' : 'Gagal auto-save' }}
+        </span>
         <button
           v-if="!auth.isReadOnly"
           type="button"
-          @click="saveAll"
+          @click="saveAll(false)"
           :disabled="saving || loading || students.length === 0"
           class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
         >
@@ -335,36 +475,75 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- TABLE -->
+      <!-- TABLE INLINE 6 MAPEL LANGSUNG -->
       <div class="print:hidden bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
+        <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-700">Input Nilai Semester:</span>
+            <div class="inline-flex bg-slate-200/70 p-0.5 rounded-xl">
+              <button
+                type="button"
+                @click="activeInputSemester = 's1'"
+                class="px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer"
+                :class="activeInputSemester === 's1' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                Semester I
+              </button>
+              <button
+                type="button"
+                @click="activeInputSemester = 's2'"
+                class="px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer"
+                :class="activeInputSemester === 's2' ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+              >
+                Semester II
+              </button>
+            </div>
+          </div>
+          <span class="text-[11px] text-slate-500">Ketik nilai langsung di tabel lalu klik <strong>Simpan Semua</strong>. Klik <strong>Detail</strong> untuk absen, kepribadian, & keputusan kenaikan.</span>
+        </div>
+
         <div v-if="loading" class="py-16 text-center text-slate-500 text-xs font-bold">Memuat data Rapor Diniyah...</div>
         <div v-else-if="students.length === 0" class="py-16 text-center text-slate-400 text-xs">Tidak ada santri aktif di kelas ini.</div>
         <div v-else class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-100 border-b border-slate-200 text-slate-700 font-bold">
-                <th class="py-3 px-3 w-10 text-center">No</th>
-                <th class="py-3 px-3">Nama Santri</th>
-                <th class="py-3 px-3 text-center">Rata-rata Sem I</th>
-                <th class="py-3 px-3 text-center">Rata-rata Sem II</th>
-                <th class="py-3 px-3 text-center">Rata-rata Total</th>
-                <th class="py-3 px-3 text-center">Keputusan</th>
+                <th class="py-3 px-2.5 w-10 text-center">No</th>
+                <th class="py-3 px-3 min-w-[190px]">Nama Santri</th>
+                <th v-for="subj in subjects" :key="`th-${subj.key}`" class="py-2.5 px-1.5 text-center min-w-[82px]">
+                  <div class="leading-tight">{{ subj.label }}</div>
+                  <div class="text-[10px] font-normal text-slate-400">{{ activeInputSemester === 's1' ? 'Sem I' : 'Sem II' }}</div>
+                </th>
+                <th class="py-3 px-2 text-center w-20">Rata-rata</th>
+                <th class="py-3 px-2 text-center">Keputusan</th>
                 <th class="py-3 px-3 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <tr v-for="(st, idx) in students" :key="st.student_id" class="hover:bg-slate-50/80">
-                <td class="py-3 px-3 text-center text-slate-500 font-semibold">{{ idx + 1 }}</td>
-                <td class="py-3 px-3">
+                <td class="py-2 px-2.5 text-center text-slate-500 font-semibold">{{ idx + 1 }}</td>
+                <td class="py-2 px-3">
                   <div class="font-bold text-slate-900">{{ st.nama_lengkap }}</div>
-                  <div class="text-[11px] text-slate-400">NIS: {{ st.nis }} • NISN: {{ st.nisn }}</div>
+                  <div class="text-[11px] text-slate-400">NISN: {{ st.nisn || '-' }}</div>
                 </td>
-                <td class="py-3 px-3 text-center font-bold text-slate-800">{{ getRowStats(st).avg1 ?? '-' }}</td>
-                <td class="py-3 px-3 text-center font-bold text-slate-800">{{ getRowStats(st).avg2 ?? '-' }}</td>
-                <td class="py-3 px-3 text-center font-black text-emerald-700">{{ getRowStats(st).avgAll ?? '-' }}</td>
-                <td class="py-3 px-3 text-center">
+                <td v-for="subj in subjects" :key="`td-${st.student_id}-${subj.key}`" class="py-1.5 px-1.5 text-center">
+                  <input
+                    v-if="st.scores[subj.key]"
+                    type="number"
+                    min="0"
+                    max="100"
+                    placeholder="-"
+                    v-model.number="st.scores[subj.key][activeInputSemester]"
+                    :disabled="auth.isReadOnly"
+                    class="w-16 border border-slate-200 rounded-lg px-1.5 py-1 text-center font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 disabled:bg-slate-100"
+                  />
+                </td>
+                <td class="py-2 px-2 text-center font-black text-emerald-700">
+                  {{ activeInputSemester === 's1' ? (getRowStats(st).avg1 ?? '-') : (getRowStats(st).avg2 ?? '-') }}
+                </td>
+                <td class="py-2 px-2 text-center">
                   <span
-                    class="px-2.5 py-1 rounded-full text-[11px] font-bold"
+                    class="px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap"
                     :class="st.keputusan === 'tinggal'
                       ? 'bg-rose-100 text-rose-800'
                       : st.keputusan === 'naik'
@@ -374,12 +553,12 @@ onMounted(() => {
                     {{ st.keputusan === 'tinggal' ? 'Tinggal Kelas' : st.keputusan === 'naik' ? `Naik (${st.keputusan_kelas || defaultNextClass})` : 'Belum Ditentukan' }}
                   </span>
                 </td>
-                <td class="py-3 px-3 text-right whitespace-nowrap">
+                <td class="py-2 px-3 text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5">
-                    <button type="button" @click="editingStudent = st" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer">
-                      {{ auth.isReadOnly ? 'Lihat' : 'Input Nilai' }}
+                    <button type="button" @click="editingStudent = st" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] cursor-pointer">
+                      {{ auth.isReadOnly ? 'Lihat' : 'Detail' }}
                     </button>
-                    <button type="button" @click="triggerPrint([st])" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer">
+                    <button type="button" @click="triggerPrint([st])" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] cursor-pointer">
                       Cetak
                     </button>
                   </div>
