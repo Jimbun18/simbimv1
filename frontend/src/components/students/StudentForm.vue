@@ -381,7 +381,7 @@ const initForm = async () => {
     // Data Ayah
     nama_ayah: ayah?.nama_lengkap || '',
     nik_ayah: ayah?.nik || '',
-    pekerjaan_ayah: ayah?.pekerjaan || '',
+    pekerjaan_ayah: ayah?.occupation?.nama || ayah?.pekerjaan || '',
     pendidikan_ayah: ayah?.pendidikan_terakhir || '',
     penghasilan_ayah: ayah?.penghasilan_bulanan || '',
     no_hp_ayah: ayah?.no_hp || '',
@@ -389,7 +389,7 @@ const initForm = async () => {
     // Data Ibu
     nama_ibu: ibu?.nama_lengkap || '',
     nik_ibu: ibu?.nik || '',
-    pekerjaan_ibu: ibu?.pekerjaan || '',
+    pekerjaan_ibu: ibu?.occupation?.nama || ibu?.pekerjaan || '',
     pendidikan_ibu: ibu?.pendidikan_terakhir || '',
     penghasilan_ibu: ibu?.penghasilan_bulanan || '',
     no_hp_ibu: ibu?.no_hp || '',
@@ -397,7 +397,7 @@ const initForm = async () => {
     // Data Wali
     nama_wali: wali?.nama_lengkap || '',
     nik_wali: wali?.nik || '',
-    pekerjaan_wali: wali?.pekerjaan || '',
+    pekerjaan_wali: wali?.occupation?.nama || wali?.pekerjaan || '',
     pendidikan_wali: wali?.pendidikan_terakhir || '',
     penghasilan_wali: wali?.penghasilan_bulanan || '',
     no_hp_wali: wali?.no_hp || '',

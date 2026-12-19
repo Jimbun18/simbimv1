@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showSuccess, showError } from '../services/swal';
 import logoAlQudsyImg from '../assets/logo-alqudsy.jpg';
+import DiniyahRanking from '../components/report-card/DiniyahRanking.vue';
 
 const auth = useAuthStore();
 
@@ -44,7 +45,7 @@ const subjects = ref<DiniyahSubject[]>([]);
 const students = ref<DiniyahStudentRow[]>([]);
 const currentClass = ref<any>(null);
 const currentAcademicYearName = ref('');
-const madrasahNama = ref('Madrasah Diniyah Al Qudsy');
+const madrasahNama = ref('Madrasah Diniyah Al-Qudsy');
 
 const globalTanggalRapor = ref('Purwokerto, 20 Juni 2026');
 const globalKepalaMadrasah = ref('');
@@ -60,6 +61,7 @@ const activeInputSemester = ref<'s1' | 's2'>('s1');
 const importInputRef = ref<HTMLInputElement | null>(null);
 const editingStudent = ref<DiniyahStudentRow | null>(null);
 const printStudents = ref<DiniyahStudentRow[]>([]);
+const showRankingPage = ref(false);
 
 const terbilangSatuan = (n: number): string => {
   const kata = ['', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh', 'Sebelas'];
@@ -80,6 +82,15 @@ const scoreToHuruf = (val: number | null | undefined): string => {
   const rounded = Math.round(Number(val));
   if (rounded < 0 || rounded > 100) return String(rounded);
   return terbilangSatuan(rounded);
+};
+
+const scoreToPredikat = (val: number | null | undefined): string => {
+  if (val === null || val === undefined || isNaN(Number(val))) return '-';
+  const num = Number(val);
+  if (num >= 90) return 'ممتاز';
+  if (num >= 80) return 'جيد جداً';
+  if (num >= 71) return 'جيد';
+  return 'مقبول';
 };
 
 const getRowStats = (st: DiniyahStudentRow) => {
@@ -373,6 +384,16 @@ onMounted(() => {
 
 <template>
   <div class="space-y-4">
+    <DiniyahRanking
+      v-if="showRankingPage"
+      :students="students"
+      :subjects="subjects"
+      :class-name="currentClass?.nama || '-'"
+      :academic-year-name="currentAcademicYearName || '-'"
+      @back="showRankingPage = false"
+    />
+
+    <template v-else>
     <!-- HEADER -->
     <div class="print:hidden bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div class="flex items-center gap-3">
@@ -396,6 +417,14 @@ onMounted(() => {
           class="hidden"
           @change="handleImportFile"
         />
+        <button
+          type="button"
+          @click="showRankingPage = true"
+          :disabled="loading || students.length === 0"
+          class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition shadow-sm cursor-pointer disabled:opacity-50"
+        >
+          🏆 Peringkat
+        </button>
         <button
           type="button"
           @click="handleExport"
@@ -569,6 +598,7 @@ onMounted(() => {
         </div>
       </div>
     </template>
+    </template>
 
     <!-- MODAL INPUT NILAI -->
     <div v-if="editingStudent" class="print:hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4 backdrop-blur-xs" @click="editingStudent = null">
@@ -677,6 +707,7 @@ onMounted(() => {
         <div class="text-center mb-4">
           <div class="text-[15pt] font-bold text-emerald-900" dir="rtl">لَفُوْرَانْ هَسِيْلْ بَلَاجَرْ سَنْتْرِي</div>
           <div class="text-[13pt] font-bold tracking-wide text-emerald-900">LAPORAN HASIL BELAJAR SANTRI</div>
+          <div class="text-[13pt] font-bold tracking-wide text-emerald-900">MADRASAH DINIYAH AL-QUDSY</div>
         </div>
 
         <table class="w-full border-collapse text-[10pt] mb-2">
@@ -706,34 +737,33 @@ onMounted(() => {
         </table>
 
         <!-- Tabel Nilai Utuh -->
-        <table class="w-full border-collapse border border-black text-[9.5pt] mb-3">
+        <table class="w-full border-collapse border border-black text-[10pt] mb-2.5">
           <thead>
             <tr class="text-white text-center font-bold" style="background-color: #14532d; color: #ffffff;">
-              <th class="border border-black py-1.5 px-2 w-14" rowspan="2">No (<span dir="rtl">رقم</span>)</th>
-              <th class="border border-black py-1.5 px-2" rowspan="2">Mata Pelajaran (<span dir="rtl">مَتَا فَلَاجَارَانْ</span>)</th>
+              <th class="border border-black py-1 px-2 w-14" rowspan="2">No (<span dir="rtl">رقم</span>)</th>
+              <th class="border border-black py-1 px-2" rowspan="2">Mata Pelajaran (<span dir="rtl">مَتَا فَلَاجَارَانْ</span>)</th>
               <th class="border border-black py-1 px-2" colspan="2">Semester I</th>
               <th class="border border-black py-1 px-2" colspan="2">Semester II</th>
-              <th class="border border-black py-1.5 px-2 w-20" rowspan="2">Rata-Rata</th>
+              <th class="border border-black py-1 px-2 w-20" rowspan="2">Rata-Rata</th>
             </tr>
-            <tr class="text-white text-center font-bold text-[9pt]" style="background-color: #166534; color: #ffffff;">
-              <th class="border border-black py-1 px-1.5 w-14">(Angka)</th>
-              <th class="border border-black py-1 px-1.5">(Huruf)</th>
-              <th class="border border-black py-1 px-1.5 w-14">(Angka)</th>
-              <th class="border border-black py-1 px-1.5">(Huruf)</th>
+            <tr class="text-white text-center font-bold text-[10pt]" style="background-color: #166534; color: #ffffff;">
+              <th class="border border-black py-0.5 px-1.5 w-14">(Angka)</th>
+              <th class="border border-black py-0.5 px-1.5">(Predikat)</th>
+              <th class="border border-black py-0.5 px-1.5 w-14">(Angka)</th>
+              <th class="border border-black py-0.5 px-1.5">(Predikat)</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(subj, i) in subjects" :key="subj.key">
-              <td class="border border-black py-1 px-2 text-center">{{ i + 1 }}</td>
-              <td class="border border-black py-1 px-2">
-                <span v-if="subj.key === 'tajwid_turutan'">Tajwid (<span dir="rtl">تجويد</span>) dan Turutan</span>
-                <span v-else>{{ subj.label }} (<span dir="rtl">{{ subj.arabic }}</span>)</span>
+              <td class="border border-black py-0.5 px-2 text-center">{{ i + 1 }}</td>
+              <td class="border border-black py-0.5 px-2">
+                {{ subj.label }} (<span dir="rtl">{{ subj.arabic }}</span>)
               </td>
-              <td class="border border-black py-1 px-1.5 text-center">{{ st.scores[subj.key]?.s1 ?? '-' }}</td>
-              <td class="border border-black py-1 px-1.5 text-[9pt]">{{ scoreToHuruf(st.scores[subj.key]?.s1) }}</td>
-              <td class="border border-black py-1 px-1.5 text-center">{{ st.scores[subj.key]?.s2 ?? '-' }}</td>
-              <td class="border border-black py-1 px-1.5 text-[9pt]">{{ scoreToHuruf(st.scores[subj.key]?.s2) }}</td>
-              <td class="border border-black py-1 px-1.5 text-center font-bold">{{ subjectAvg(st, subj.key) }}</td>
+              <td class="border border-black py-0.5 px-1.5 text-center">{{ st.scores[subj.key]?.s1 ?? '-' }}</td>
+              <td class="border border-black py-0.5 px-1.5 text-center text-[10pt]" dir="rtl">{{ scoreToPredikat(st.scores[subj.key]?.s1) }}</td>
+              <td class="border border-black py-0.5 px-1.5 text-center">{{ st.scores[subj.key]?.s2 ?? '-' }}</td>
+              <td class="border border-black py-0.5 px-1.5 text-center text-[10pt]" dir="rtl">{{ scoreToPredikat(st.scores[subj.key]?.s2) }}</td>
+              <td class="border border-black py-0.5 px-1.5 text-center font-bold">{{ subjectAvg(st, subj.key) }}</td>
             </tr>
             <tr class="font-bold" style="background-color: #dcfce7;">
               <td class="border border-black py-1 px-2" colspan="2">JUMLAH / TOTAL (<span dir="rtl">جملة</span>)</td>
@@ -754,73 +784,70 @@ onMounted(() => {
           </tbody>
         </table>
 
-        <!-- Ketidakhadiran & Kepribadian Sejajar -->
-        <div class="grid grid-cols-2 gap-4 text-[9.5pt] mb-4">
-          <div>
-            <div class="font-bold mb-1">KETIDAKHADIRAN / <span dir="rtl">كَتِيْدَاكْ حَاضِرَانْ</span></div>
-            <table class="w-full border-collapse border border-black">
-              <thead>
-                <tr class="text-white text-center font-bold" style="background-color: #14532d; color: #ffffff;">
-                  <th class="border border-black py-1 px-2 text-left">Alasan / Jenis</th>
-                  <th class="border border-black py-1 px-1.5 w-20">Semester 1</th>
-                  <th class="border border-black py-1 px-1.5 w-20">Semester 2</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr><td class="border border-black py-1 px-2">Sakit (<span dir="rtl">ساكيت</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.sakit.s1 ?? '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.sakit.s2 ?? '-' }}</td></tr>
-                <tr><td class="border border-black py-1 px-2">Izin (<span dir="rtl">إِذين</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.izin.s1 ?? '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.izin.s2 ?? '-' }}</td></tr>
-                <tr><td class="border border-black py-1 px-2">Tanpa Keterangan / Alpa (<span dir="rtl">ألف</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.alpa.s1 ?? '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.attendance.alpa.s2 ?? '-' }}</td></tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div>
-            <div class="font-bold mb-1">KEPRIBADIAN / <span dir="rtl">كَفْرِبَادِيَانْ</span></div>
-            <table class="w-full border-collapse border border-black">
-              <thead>
-                <tr class="text-white text-center font-bold" style="background-color: #14532d; color: #ffffff;">
-                  <th class="border border-black py-1 px-2 text-left">Unsur Kepribadian</th>
-                  <th class="border border-black py-1 px-1.5 w-20">Semester 1</th>
-                  <th class="border border-black py-1 px-1.5 w-20">Semester 2</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr><td class="border border-black py-1 px-2">Kelakuan (<span dir="rtl">كلا كوان</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kelakuan.s1 || '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kelakuan.s2 || '-' }}</td></tr>
-                <tr><td class="border border-black py-1 px-2">Kebersihan (<span dir="rtl">كبر سيهان</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kebersihan.s1 || '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kebersihan.s2 || '-' }}</td></tr>
-                <tr><td class="border border-black py-1 px-2">Kerajinan (<span dir="rtl">كراجينان</span>)</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kerajinan.s1 || '-' }}</td><td class="border border-black py-1 px-2 text-center">{{ st.personality.kerajinan.s2 || '-' }}</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Keputusan -->
-        <div class="border border-black p-2.5 text-[9.5pt] mb-6">
-          <div class="font-bold mb-1">KEPUTUSAN / <span dir="rtl">كَفُوْتُوْسَانْ</span> :</div>
-          <div>Berdasarkan hasil yang dicapai pada Semester 1 dan 2, santri ditetapkan :</div>
-          <div class="mt-1 flex items-center gap-8">
-            <span>[ {{ st.keputusan === 'naik' ? '✓' : '&nbsp;&nbsp;' }} ] Naik ke kelas : {{ st.keputusan === 'naik' ? (st.keputusan_kelas || defaultNextClass) : '...................' }}</span>
-            <span>[ {{ st.keputusan === 'tinggal' ? '✓' : '&nbsp;&nbsp;' }} ] Tinggal di kelas : {{ st.keputusan === 'tinggal' ? (st.keputusan_kelas || currentClass?.nama) : '...................' }}</span>
-          </div>
-        </div>
+        <!-- Tabel Materi Pembelajaran (Sesuai raport diniah.docx) -->
+        <table class="w-full border-collapse border border-black text-[10pt] mb-3">
+          <thead>
+            <tr class="text-white font-bold" style="background-color: #14532d; color: #ffffff;">
+              <th class="border border-black py-1 px-2 text-left w-56">
+                Mata Pelajaran / <span dir="rtl">مَتَا فَلَاجَارَانْ</span>
+              </th>
+              <th class="border border-black py-1 px-2 text-center">
+                Materi Pembelajaran / <span dir="rtl">مَاتِيْرِيْ فَمْبَلَاجَارَانْ</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="border border-black py-1 px-2 align-top font-semibold">Tajwid (<span dir="rtl">تجويد</span>)</td>
+              <td class="border border-black py-1 px-2 text-right leading-snug" dir="rtl">
+                موقديمة كتاب شفاء الجنان، باب أحكامي تنويني والنوني (ماچم-ماچمڽ)، ڤنجلسن حكم باچاءن اظهار، باب حكم باچاءن ادغام بڬنة، باب حكم باچاءن ادغام بلاڬنة، باب حكم باچاءن اقلاب، باب حكم باچاءن اخفاء.
+              </td>
+            </tr>
+            <tr>
+              <td class="border border-black py-1 px-2 align-top font-semibold">Fiqih dan Tauhid (<span dir="rtl">فقه وَتَوْحِيْدٌ</span>)</td>
+              <td class="border border-black py-1 px-2 text-right leading-snug" dir="rtl">
+                اڤا ايتو اسلام؟، براڤا روکون اسلام؟، اڤا مَعْنَى أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللهُ؟، اڤا مَعْنَى أَشْهَدُ أَنَّ مُحَمَّدًا رَسُوْلُ اللهِ؟، اڤا مَعْنَى إِقَامُ الصَّلَاةِ؟، اڤا ساجا صلاة ليما وقتو؟، اڤا ياڠ واجب ديلاكوكن سبلوم صلاة؟، ادا براڤا فرضوڽ وضوء؟، باڬايمانا نية وضوء؟
+              </td>
+            </tr>
+            <tr>
+              <td class="border border-black py-1 px-2 align-top font-semibold">Bahasa Arab (<span dir="rtl">لغة العربية</span>)</td>
+              <td class="border border-black py-1 px-2 text-right leading-snug" dir="rtl">
+                درس الأول (أسماء للحفظ)، للقراءة، تقديم أسماء للحفظ، دوڠ في الجملة المفيدة في أسماء للحفظ، محادثة ڠن للقراءة، تمرين في درس الأول (ما هذا)، تمرين في درس الأول (هل ولا ڠم)، الدرس الأول (رأس السيرة)، درس الثاني، الدرس الأول (رأس السيرة)، أسماء للحفظ، الدرس الأول (رأس السيرة)، للقراءة، تقديم أسماء للحفظ، دوڠ في الجملة المفيدة في أسماء للحفظ.
+              </td>
+            </tr>
+            <tr>
+              <td class="border border-black py-1 px-2 align-top font-semibold">Nahwu (<span dir="rtl">نحو</span>)</td>
+              <td class="border border-black py-1 px-2 text-right leading-snug" dir="rtl">
+                جملة مفيدة، أقسام الكلمة، تقسيم الفعل بحسب الزمان (فعل ماضي، فعل مضارع، وفعل أمر)، فاعل، مفعول به (أوبجيك)، ڤربنديڠن انتارا فاعل دان مفعول به، مبتدأ دان خبر، جملة فعلية، جملة اسمية.
+              </td>
+            </tr>
+            <tr>
+              <td class="border border-black py-1 px-2 align-top font-semibold">Khot (<span dir="rtl">خط</span>)</td>
+              <td class="border border-black py-1 px-2 text-right leading-snug" dir="rtl">
+                منوليس: أَ، أَأَأَ، بَ، أَبَ، أَأَأَبَ، بب، ببب، لَبَ، بببا، با، د بد، ر تر، ن بن، بنر بين، ل لل، قـ ــقــ ــق، مــ ــمــ ــم، بم لمر، ك ا، كا، ص ض، ظ، ظر، عــ، ــعــ، خخخب، ْ، ُ، به ه، هـ، ــهــ، خ ع، لا ــلا، ٌ، ي، ّ.
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
         <!-- Tanda Tangan 3 Kolom (Kiri: Kepala Madrasah, Tengah: Wali Kelas, Kanan: Orang Tua) -->
-        <div class="grid grid-cols-3 gap-4 text-center text-[10pt] mt-6">
+        <div class="grid grid-cols-3 gap-4 text-center text-[10pt] mt-4">
           <div>
             <div class="mt-4">Mengetahui,</div>
             <div>Kepala Madrasah Diniyah Takmiliyah</div>
-            <div class="h-14"></div>
+            <div class="h-12"></div>
             <div>{{ globalKepalaMadrasah || '( ........................................ )' }}</div>
           </div>
           <div>
             <div>{{ globalTanggalRapor }}</div>
             <div>Wali Kelas</div>
-            <div class="h-14"></div>
+            <div class="h-12"></div>
             <div>{{ currentClass?.wali_kelas_nama || '( ........................................ )' }}</div>
           </div>
           <div>
             <div class="mt-4">Mengetahui,</div>
             <div>Orang Tua / Wali</div>
-            <div class="h-14"></div>
+            <div class="h-12"></div>
             <div>( ........................................ )</div>
           </div>
         </div>

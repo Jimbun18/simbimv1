@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showConfirm } from '../services/swal';
 import InfoTooltip from '../components/common/InfoTooltip.vue';
+import GradeBookRanking from '../components/report-card/GradeBookRanking.vue';
 import { generateCapaianKompetensi } from '../data/capaianKompetensiTemplates';
 
 const auth = useAuthStore();
@@ -44,6 +45,12 @@ const isWaliKelas = ref<boolean>(false);
 const assignedSubjects = ref<string[]>([]);
 const subjectOverview = ref<Record<string, any>>({});
 const showOverviewPanel = ref<boolean>(true);
+const showRankingPage = ref<boolean>(false);
+
+const currentAcademicYearName = computed(() => {
+  const ay = academicYears.value.find((y: any) => String(y.id) === String(selectedAcademicYearId.value));
+  return ay?.nama || '-';
+});
 
 // Dynamic UH Columns (Default 3 sesuai permintaan user)
 const uhColumnsCount = ref<number>(6);
@@ -316,6 +323,45 @@ const selectSubject = (subjName: string) => {
   selectedSubjectName.value = subjName;
 };
 
+// Perbarui hanya teks Capaian Kompetensi dari template terbaru (nilai UH/PSTS/PSAS/NR/Predikat tetap aman)
+const refreshCapaianKompetensiFromTemplate = async () => {
+  if (isLockedForCurrentTeacher.value || auth.isReadOnly || students.value.length === 0) return;
+
+  const tingkat = getCurrentClassTingkat();
+  const preview = students.value.filter((st) =>
+    Boolean(generateCapaianKompetensi(tingkat, selectedSubjectName.value, st.predikat))
+  );
+
+  if (preview.length === 0) {
+    showNotification(
+      `Belum ada siswa yang memiliki Predikat/NR atau belum ada template CK untuk ${selectedSubjectName.value} Kelas ${tingkat ?? '-'}.`,
+      'warning'
+    );
+    return;
+  }
+
+  const confirmed = await showConfirm(
+    'Perbarui Template Capaian Kompetensi',
+    `Perbarui teks Capaian Kompetensi "${selectedSubjectName.value}" untuk ${preview.length} siswa menggunakan template terbaru? Semua nilai (UH, PSTS, RUH, PSAS, NR, dan Predikat) tetap aman dan tidak berubah.`,
+    'Ya, Perbarui CK'
+  );
+  if (!confirmed) return;
+
+  let updatedCount = 0;
+  students.value.forEach((st) => {
+    const autoText = generateCapaianKompetensi(tingkat, selectedSubjectName.value, st.predikat);
+    if (autoText) {
+      st.capaian_kompetensi = autoText;
+      updatedCount++;
+    }
+  });
+
+  if (updatedCount > 0) {
+    await saveGradeBook('save_draft', true);
+    showNotification(`Template CK "${selectedSubjectName.value}" berhasil diperbarui untuk ${updatedCount} siswa (nilai tetap aman).`, 'success');
+  }
+};
+
 // Save Grade Book to Database (save_draft | submit_to_homeroom | reopen)
 const saveGradeBook = async (action: 'save_draft' | 'submit_to_homeroom' | 'reopen' = 'save_draft', silent = false) => {
   if (!selectedClassId.value) return;
@@ -543,6 +589,19 @@ onMounted(() => {
       </div>
     </transition>
 
+    <!-- HALAMAN PERINGKAT SISWA PER KELAS -->
+    <GradeBookRanking
+      v-if="showRankingPage"
+      :students="rawStudentsData"
+      :subjects="defaultSubjects"
+      :selected-subject-name="selectedSubjectName"
+      :class-name="currentClass?.nama_kelas || currentClass?.nama || 'Kelas'"
+      :academic-year-name="currentAcademicYearName"
+      :semester="selectedSemester"
+      @back="showRankingPage = false"
+    />
+
+    <template v-else>
     <!-- HEADER MENU: BUKU NILAI -->
     <div class="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div class="flex items-center gap-3.5">
@@ -573,13 +632,25 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- FORMULA CALLOUT PILL -->
-      <div class="self-start lg:self-center shrink-0 bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200/80 rounded-2xl px-4 py-2 text-xs flex items-center gap-2 shadow-2xs">
-        <span class="text-slate-600 font-bold">Rumus Nilai:</span>
-        <span class="font-mono font-black text-indigo-900 bg-white px-2 py-0.5 rounded-lg border border-indigo-200 shadow-2xs text-xs">
-          (3&times;RUH + 2&times;PSAS) : 5
-        </span>
-        <InfoTooltip size="xs" text="RUH: Rata-rata Ulangan Harian (bobot 3). PSAS: Penilaian Sumatif Akhir Semester (bobot 2). Pembagi: 5." />
+      <!-- TOMBOL PERINGKAT & FORMULA CALLOUT PILL -->
+      <div class="self-start lg:self-center shrink-0 flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          @click="showRankingPage = true"
+          :disabled="loading || rawStudentsData.length === 0"
+          class="px-4 py-2 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-sm shadow-amber-500/20 transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+        >
+          <span>🏆</span>
+          <span>Peringkat</span>
+        </button>
+
+        <div class="bg-gradient-to-r from-indigo-50 to-emerald-50 border border-indigo-200/80 rounded-2xl px-4 py-2 text-xs flex items-center gap-2 shadow-2xs">
+          <span class="text-slate-600 font-bold">Rumus Nilai:</span>
+          <span class="font-mono font-black text-indigo-900 bg-white px-2 py-0.5 rounded-lg border border-indigo-200 shadow-2xs text-xs">
+            (3&times;RUH + 2&times;PSAS) : 5
+          </span>
+          <InfoTooltip size="xs" text="RUH: Rata-rata Ulangan Harian (bobot 3). PSAS: Penilaian Sumatif Akhir Semester (bobot 2). Pembagi: 5." />
+        </div>
       </div>
     </div>
 
@@ -700,6 +771,18 @@ onMounted(() => {
           >
             <span>📤</span>
             <span>{{ importing ? 'Mengimport...' : 'Import Excel' }}</span>
+          </button>
+
+          <button
+            v-if="!isLockedForCurrentTeacher && !auth.isReadOnly"
+            type="button"
+            @click="refreshCapaianKompetensiFromTemplate"
+            :disabled="saving || loading || students.length === 0"
+            class="px-3.5 py-2.5 bg-violet-50 hover:bg-violet-100 text-violet-800 border border-violet-300 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+            title="Perbarui teks Capaian Kompetensi seluruh siswa dari template terbaru tanpa mengubah nilai"
+          >
+            <span>🔄</span>
+            <span>Perbarui Template CK</span>
           </button>
 
           <!-- Buka Kunci / Minta Revisi (Hanya untuk Wali Kelas / Admin saat nilai berstatus submitted) -->
@@ -1191,5 +1274,6 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>

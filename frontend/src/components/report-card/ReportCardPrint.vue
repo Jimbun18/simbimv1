@@ -423,6 +423,32 @@ const formattedClassRoman = computed(() => {
   return romans[num] || 'I'
 })
 
+const computedFase = computed(() => {
+  const sc = props.activeReportCard?.school_class
+  const raw = sc?.tingkat || sc?.nama || ''
+  const match = String(raw).match(/\d+/)
+  if (match) {
+    const num = parseInt(match[0], 10)
+    if (num <= 2) return 'A'
+    if (num <= 4) return 'B'
+    return 'C'
+  }
+  return props.activeReportCard?.fase || 'A'
+})
+
+const computedWaliKelasNama = computed(() => {
+  const saved = (props.activeReportCard?.wali_kelas_nama || '').trim()
+  if (saved && saved !== '-') return saved
+  const fromClass = (props.activeReportCard?.school_class?.homeroom_teacher?.nama_lengkap || '').trim()
+  return fromClass || 'Wali Kelas'
+})
+
+const computedKepalaSekolahNama = computed(() => {
+  const saved = (props.activeReportCard?.kepala_sekolah_nama || '').trim()
+  if (saved && saved !== '-') return saved
+  return 'Rasiti, S.Pd.'
+})
+
 const resolvedMerdekaGrades = computed(() => {
   const grades = props.activeReportCard?.grades || []
   if (grades.length > 0) {
@@ -726,7 +752,7 @@ const totalMerdekaPages = computed(() => {
                     <span class="w-20 font-bold text-slate-800 shrink-0">Fase</span>
                     <span class="mr-2 font-bold">:</span>
                     <div class="flex-1 border border-sky-400 rounded-md px-2 py-0.5 font-semibold text-slate-900 bg-white">
-                      {{ props.activeReportCard.fase || 'A' }}
+                      {{ computedFase }}
                     </div>
                   </div>
                   <div class="flex items-center">
@@ -889,7 +915,7 @@ const totalMerdekaPages = computed(() => {
                 <p class="font-medium">Wali Kelas</p>
                 <div class="h-16"></div>
                 <p class="font-bold border-b border-black w-48 mx-auto">
-                  {{ props.activeReportCard.wali_kelas_nama || 'Wali Kelas, S.Pd' }}
+                  {{ computedWaliKelasNama }}
                 </p>
               </div>
             </div>
@@ -899,7 +925,7 @@ const totalMerdekaPages = computed(() => {
               <p class="font-bold">PLT Kepala Sekolah</p>
               <div class="h-16"></div>
               <p class="font-bold underline w-56 mx-auto">
-                {{ props.activeReportCard.kepala_sekolah_nama || 'Yuntatul Inayah, A.Md., S.Pd' }}
+                {{ computedKepalaSekolahNama }}
               </p>
             </div>
           </div>
@@ -1012,7 +1038,7 @@ const totalMerdekaPages = computed(() => {
                 <span class="w-20 font-bold text-slate-800 shrink-0">Fase</span>
                 <span class="mr-2 font-bold">:</span>
                 <div class="flex-1 border border-sky-400 rounded-md px-2 py-0.5 font-bold text-slate-900 bg-white">
-                  {{ props.activeReportCard.fase || 'A' }}
+                  {{ computedFase }}
                 </div>
               </div>
               <div class="flex items-center">
@@ -1388,7 +1414,7 @@ const totalMerdekaPages = computed(() => {
                   <td class="py-0.5 align-top font-normal text-black pl-1.5 pr-6">{{ props.activeReportCard.student?.nisn || '-' }}</td>
                   <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Fase</td>
                   <td class="py-0.5 align-top text-center font-normal">:</td>
-                  <td class="py-0.5 align-top font-normal text-black pl-1.5">{{ props.activeReportCard.fase || 'A' }}</td>
+                  <td class="py-0.5 align-top font-normal text-black pl-1.5">{{ computedFase }}</td>
                 </tr>
                 <tr>
                   <td class="py-0.5 align-top font-normal text-slate-900 whitespace-nowrap">Sekolah</td>
@@ -1635,8 +1661,8 @@ const totalMerdekaPages = computed(() => {
               <div>
                 <p class="font-medium">Wali Kelas</p>
                 <div class="h-16"></div>
-                <p class="font-bold w-48 mx-auto">
-                  {{ props.activeReportCard.wali_kelas_nama || 'Rasiti, S.Pd' }}
+                <p class="font-bold mx-auto px-2 whitespace-nowrap">
+                  {{ computedWaliKelasNama }}
                 </p>
               </div>
             </div>
@@ -1644,8 +1670,8 @@ const totalMerdekaPages = computed(() => {
             <div class="text-center">
               <p class="font-medium">Kepala Sekolah</p>
               <div class="h-16"></div>
-              <p class="font-bold w-56 mx-auto">
-                {{ props.activeReportCard.kepala_sekolah_nama || 'Yuniatul Inayah, A.Md., S.Pd.' }}
+              <p class="font-bold mx-auto px-2 whitespace-nowrap">
+                {{ computedKepalaSekolahNama }}
               </p>
             </div>
           </div>

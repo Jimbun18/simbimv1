@@ -711,7 +711,7 @@ class ReportCardController extends Controller
         $level = (int) $schoolClass->tingkat;
         $fase = ($level <= 2) ? 'A' : (($level <= 4) ? 'B' : 'C');
 
-        $headmasterName = $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.';
+        $headmasterName = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
         $headmasterNip = $schoolProfile?->headmaster?->nip ?? '197707202024211001';
         $homeroomName = $schoolClass->homeroomTeacher?->nama_lengkap ?? '-';
         $homeroomNip = $schoolClass->homeroomTeacher?->nip ?? '-';
@@ -849,7 +849,25 @@ class ReportCardController extends Controller
         $this->ensureCompleteReportCardGradesAndEkstra($reportCard, $reportCard->student?->nama_lengkap ?? 'Ananda');
         $reportCard->load('grades', 'extracurriculars');
 
-        $schoolProfile = SchoolProfile::first();
+        $schoolProfile = SchoolProfile::with('headmaster')->first();
+
+        $needsSync = false;
+        if (empty($reportCard->wali_kelas_nama) || $reportCard->wali_kelas_nama === '-') {
+            $homeroomName = $reportCard->schoolClass?->homeroomTeacher?->nama_lengkap;
+            if ($homeroomName) {
+                $reportCard->wali_kelas_nama = $homeroomName;
+                $reportCard->wali_kelas_nip = $reportCard->schoolClass?->homeroomTeacher?->nip ?? '-';
+                $needsSync = true;
+            }
+        }
+        if (empty($reportCard->kepala_sekolah_nama) || $reportCard->kepala_sekolah_nama === '-') {
+            $reportCard->kepala_sekolah_nama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
+            $reportCard->kepala_sekolah_nip = $schoolProfile?->headmaster?->nip ?? '-';
+            $needsSync = true;
+        }
+        if ($needsSync) {
+            $reportCard->save();
+        }
 
         return response()->json([
             'success' => true,
@@ -909,7 +927,7 @@ class ReportCardController extends Controller
             ->where('semester', strtolower($semester))
             ->first();
 
-        $rc = ReportCard::with(['grades', 'extracurriculars', 'student', 'schoolClass', 'academicYear', 'submitter', 'validator'])
+        $rc = ReportCard::with(['grades', 'extracurriculars', 'student', 'schoolClass.homeroomTeacher', 'academicYear', 'submitter', 'validator'])
             ->where('student_id', $student->id)
             ->where('academic_year_id', $academicYearId)
             ->where('semester', $semester)
@@ -950,7 +968,7 @@ class ReportCardController extends Controller
                 'tempat_tanggal' => trim((string) $request->input('tempat_tanggal', '')) ?: ('Purwokerto, ' . now()->isoFormat('D MMMM Y')),
                 'wali_kelas_nama' => $schoolClass?->homeroomTeacher?->nama_lengkap ?? '-',
                 'wali_kelas_nip' => $schoolClass?->homeroomTeacher?->nip ?? '-',
-                'kepala_sekolah_nama' => $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.',
+                'kepala_sekolah_nama' => $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.',
                 'kepala_sekolah_nip' => $schoolProfile?->headmaster?->nip ?? '197707202024211001',
                 'kokurikuler_tema' => 'Sampahku bersih lingkunganku sehat',
                 'kokurikuler_dimensi' => 'Kolaborasi, Kemandirian, dan Kreativitas',
@@ -966,13 +984,30 @@ class ReportCardController extends Controller
             ]);
 
             $this->ensureCompleteReportCardGradesAndEkstra($rc, $student->nama_lengkap ?? 'Ananda');
-            $rc->load(['grades', 'extracurriculars', 'student', 'schoolClass', 'academicYear', 'submitter', 'validator']);
+            $rc->load(['grades', 'extracurriculars', 'student', 'schoolClass.homeroomTeacher', 'academicYear', 'submitter', 'validator']);
         } else {
             $this->ensureCompleteReportCardGradesAndEkstra($rc, $student->nama_lengkap ?? 'Ananda');
-            $rc->load(['grades', 'extracurriculars', 'student', 'schoolClass', 'academicYear', 'submitter', 'validator']);
+            $rc->load(['grades', 'extracurriculars', 'student', 'schoolClass.homeroomTeacher', 'academicYear', 'submitter', 'validator']);
         }
 
         $schoolProfile = SchoolProfile::with('headmaster')->first();
+        $needsSync = false;
+        if (empty($rc->wali_kelas_nama) || $rc->wali_kelas_nama === '-') {
+            $homeroomName = $rc->schoolClass?->homeroomTeacher?->nama_lengkap;
+            if ($homeroomName) {
+                $rc->wali_kelas_nama = $homeroomName;
+                $rc->wali_kelas_nip = $rc->schoolClass?->homeroomTeacher?->nip ?? '-';
+                $needsSync = true;
+            }
+        }
+        if (empty($rc->kepala_sekolah_nama) || $rc->kepala_sekolah_nama === '-') {
+            $rc->kepala_sekolah_nama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
+            $rc->kepala_sekolah_nip = $schoolProfile?->headmaster?->nip ?? '-';
+            $needsSync = true;
+        }
+        if ($needsSync) {
+            $rc->save();
+        }
         $schoolProfileData = $schoolProfile ? [
             'nama_sekolah' => $schoolProfile->nama_sekolah ?? 'SDI Bina Insan Mandiri Purwokerto',
             'yayasan' => $schoolProfile->yayasan ?? 'Yayasan Bina Insan Mandiri',
@@ -1635,7 +1670,7 @@ class ReportCardController extends Controller
 
         $level = (int) $schoolClass->tingkat;
         $fase = ($level <= 2) ? 'A' : (($level <= 4) ? 'B' : 'C');
-        $headmasterName = $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.';
+        $headmasterName = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
         $headmasterNip = $schoolProfile?->headmaster?->nip ?? '197707202024211001';
         $homeroomName = $schoolClass->homeroomTeacher?->nama_lengkap ?? '-';
         $homeroomNip = $schoolClass->homeroomTeacher?->nip ?? '-';
@@ -1792,7 +1827,25 @@ class ReportCardController extends Controller
         $periode = $request->query('periode');
 
         $schoolClass = SchoolClass::with(['academicYear', 'homeroomTeacher'])->findOrFail($classId);
-        $schoolProfile = SchoolProfile::first();
+        $schoolProfile = SchoolProfile::with('headmaster')->first();
+
+        $needsSync = false;
+        if (empty($reportCard->wali_kelas_nama) || $reportCard->wali_kelas_nama === '-') {
+            $homeroomName = $reportCard->schoolClass?->homeroomTeacher?->nama_lengkap;
+            if ($homeroomName) {
+                $reportCard->wali_kelas_nama = $homeroomName;
+                $reportCard->wali_kelas_nip = $reportCard->schoolClass?->homeroomTeacher?->nip ?? '-';
+                $needsSync = true;
+            }
+        }
+        if (empty($reportCard->kepala_sekolah_nama) || $reportCard->kepala_sekolah_nama === '-') {
+            $reportCard->kepala_sekolah_nama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
+            $reportCard->kepala_sekolah_nip = $schoolProfile?->headmaster?->nip ?? '-';
+            $needsSync = true;
+        }
+        if ($needsSync) {
+            $reportCard->save();
+        }
 
         $students = Student::where('class_id', $classId)
             ->where('status', 'aktif')
@@ -2387,6 +2440,14 @@ class ReportCardController extends Controller
             }
         }
 
+        $schoolClassLevel = (int) (SchoolClass::where('id', $classId)->value('tingkat') ?? 1);
+        $fase = ($schoolClassLevel <= 2) ? 'A' : (($schoolClassLevel <= 4) ? 'B' : 'C');
+        $schoolProfileForSign = SchoolProfile::with('headmaster')->first();
+        $homeroomName = $schoolClass->homeroomTeacher?->nama_lengkap ?? '-';
+        $homeroomNip = $schoolClass->homeroomTeacher?->nip ?? '-';
+        $headmasterName = $schoolProfileForSign?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
+        $headmasterNip = $schoolProfileForSign?->headmaster?->nip ?? '-';
+
         DB::beginTransaction();
         try {
             $savedCount = 0;
@@ -2404,8 +2465,12 @@ class ReportCardController extends Controller
                     [
                         'class_id' => $classId,
                         'status' => 'draft',
-                        'fase' => 'A',
+                        'fase' => $fase,
                         'tempat_tanggal' => 'Purwokerto, ' . ($semester === 'Gasal' ? '20 Desember 2026' : '20 Juni 2026'),
+                        'wali_kelas_nama' => $homeroomName,
+                        'wali_kelas_nip' => $homeroomNip,
+                        'kepala_sekolah_nama' => $headmasterName,
+                        'kepala_sekolah_nip' => $headmasterNip,
                         'created_by' => $user->id,
                     ]
                 );
@@ -2815,6 +2880,15 @@ class ReportCardController extends Controller
             return is_numeric($str) ? max(0.0, min(100.0, (float) $str)) : null;
         };
 
+        $schoolClassForSign = SchoolClass::with('homeroomTeacher')->find($classId);
+        $schoolClassLevel = (int) ($schoolClassForSign?->tingkat ?? 1);
+        $fase = ($schoolClassLevel <= 2) ? 'A' : (($schoolClassLevel <= 4) ? 'B' : 'C');
+        $schoolProfileForSign = SchoolProfile::with('headmaster')->first();
+        $homeroomName = $schoolClassForSign?->homeroomTeacher?->nama_lengkap ?? '-';
+        $homeroomNip = $schoolClassForSign?->homeroomTeacher?->nip ?? '-';
+        $headmasterName = $schoolProfileForSign?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
+        $headmasterNip = $schoolProfileForSign?->headmaster?->nip ?? '-';
+
         DB::beginTransaction();
         try {
             $importedCount = 0;
@@ -2868,8 +2942,12 @@ class ReportCardController extends Controller
                     [
                         'class_id' => $classId,
                         'status' => 'draft',
-                        'fase' => 'A',
+                        'fase' => $fase,
                         'tempat_tanggal' => 'Purwokerto, ' . ($semester === 'Gasal' ? '20 Desember 2026' : '20 Juni 2026'),
+                        'wali_kelas_nama' => $homeroomName,
+                        'wali_kelas_nip' => $homeroomNip,
+                        'kepala_sekolah_nama' => $headmasterName,
+                        'kepala_sekolah_nip' => $headmasterNip,
                         'created_by' => $user->id,
                     ]
                 );
@@ -2998,9 +3076,9 @@ class ReportCardController extends Controller
     {
         $schoolClass = SchoolClass::findOrFail($classId);
         $schoolProfile = SchoolProfile::with('headmaster')->first();
-        $kepalaSekolahNama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Yuniatul Inayah, A.Md., S.Pd.';
+        $kepalaSekolahNama = $schoolProfile?->headmaster?->nama_lengkap ?? 'Rasiti, S.Pd.';
 
-        $query = Student::with(['religion', 'guardians'])
+        $query = Student::with(['religion', 'guardians.occupation'])
             ->where('class_id', $classId)
             ->where('status', 'aktif')
             ->orderBy('nama_lengkap', 'asc');
@@ -3068,15 +3146,15 @@ class ReportCardController extends Controller
                 'diterima_tanggal' => $formatDateIndo($st->tgl_masuk),
                 'nama_ayah' => $ayah?->nama_lengkap ?: '-',
                 'nama_ibu' => $ibu?->nama_lengkap ?: '-',
-                'pekerjaan_ayah' => $ayah?->pekerjaan ?: '-',
-                'pekerjaan_ibu' => $ibu?->pekerjaan ?: '-',
+                'pekerjaan_ayah' => $ayah?->occupation?->nama ?: ($ayah?->pekerjaan ?: '-'),
+                'pekerjaan_ibu' => $ibu?->occupation?->nama ?: ($ibu?->pekerjaan ?: '-'),
                 'ortu_jalan' => ($ortuAddr?->alamat_jalan ?: $st->alamat_jalan) ?: '-',
                 'ortu_kelurahan' => ($ortuAddr?->desa_kelurahan ?: $st->desa_kelurahan) ?: '-',
                 'ortu_kecamatan' => ($ortuAddr?->kecamatan ?: $st->kecamatan) ?: '-',
                 'ortu_kab_kota' => ($ortuAddr?->kab_kota ?: $st->kab_kota) ?: '-',
                 'ortu_provinsi' => ($ortuAddr?->provinsi ?: $st->provinsi) ?: '-',
                 'wali_nama' => $wali?->nama_lengkap ?: '-',
-                'wali_pekerjaan' => $wali?->pekerjaan ?: '-',
+                'wali_pekerjaan' => $wali?->occupation?->nama ?: ($wali?->pekerjaan ?: '-'),
                 'wali_alamat' => count($waliAlamatParts) > 0 ? implode(', ', $waliAlamatParts) : '-',
             ];
         })->values()->all();

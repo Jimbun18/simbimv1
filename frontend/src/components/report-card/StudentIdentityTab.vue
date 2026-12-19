@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import api from '../../services/api'
 
 const props = defineProps<{
@@ -26,6 +26,16 @@ const rows = ref<any[]>([])
 const kepalaSekolahNama = ref('Yuniatul Inayah, A.Md., S.Pd.')
 const className = ref('')
 const previewRow = ref<any | null>(null)
+const printRows = ref<any[]>([])
+
+const triggerPrint = async (list: any[]) => {
+  if (!list || list.length === 0) return
+  printRows.value = list
+  await nextTick()
+  setTimeout(() => {
+    window.print()
+  }, 150)
+}
 
 const filteredRows = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -112,7 +122,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div>
+  <div class="space-y-4 print:hidden">
     <!-- HEADER -->
     <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div class="flex items-center gap-3">
@@ -127,15 +138,26 @@ onMounted(() => {
         </div>
       </div>
 
-      <button
-        type="button"
-        @click="downloadPdf()"
-        :disabled="exportingAll || loading || rows.length === 0"
-        class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-      >
-        <span>📄</span>
-        <span>{{ exportingAll ? 'Membuat PDF...' : 'Export PDF Semua Siswa (1 File)' }}</span>
-      </button>
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <button
+          type="button"
+          @click="triggerPrint(filteredRows)"
+          :disabled="loading || filteredRows.length === 0"
+          class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white rounded-xl font-bold text-xs transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          <span>🖨️</span>
+          <span>Cetak Semua ({{ filteredRows.length }})</span>
+        </button>
+        <button
+          type="button"
+          @click="downloadPdf()"
+          :disabled="exportingAll || loading || rows.length === 0"
+          class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-xs transition shadow-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+        >
+          <span>📄</span>
+          <span>{{ exportingAll ? 'Membuat PDF...' : 'Export PDF Semua Siswa (1 File)' }}</span>
+        </button>
+      </div>
     </div>
 
     <!-- FILTER BAR -->
@@ -213,6 +235,13 @@ onMounted(() => {
                   </button>
                   <button
                     type="button"
+                    @click="triggerPrint([st])"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold text-[11px] cursor-pointer"
+                  >
+                    🖨️ Cetak
+                  </button>
+                  <button
+                    type="button"
                     @click="downloadPdf(st.student_id, st.nama_lengkap)"
                     :disabled="exportingStudentId === st.student_id || exportingAll"
                     class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
@@ -233,6 +262,13 @@ onMounted(() => {
         <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
           <span class="font-bold text-sm">Pratinjau Identitas Murid — {{ previewRow.nama_lengkap }}</span>
           <div class="flex items-center gap-2">
+            <button
+              type="button"
+              @click="triggerPrint([previewRow])"
+              class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold cursor-pointer"
+            >
+              🖨️ Cetak
+            </button>
             <button
               type="button"
               @click="downloadPdf(previewRow.student_id, previewRow.nama_lengkap)"
@@ -290,4 +326,77 @@ onMounted(() => {
       </div>
     </div>
   </div>
+
+  <!-- AREA CETAK IDENTITAS MURID -->
+  <div v-if="printRows.length > 0" class="hidden print:block text-black">
+    <div
+      v-for="(st, pIdx) in printRows"
+      :key="st.student_id"
+      class="identity-print-page bg-white text-black"
+      :class="{ 'break-after-page': pIdx < printRows.length - 1 }"
+      style="font-family: Arial, Helvetica, sans-serif; font-size: 11pt; line-height: 1.5;"
+    >
+      <h2 class="text-center font-bold tracking-wide mb-7" style="font-size: 13pt;">IDENTITAS MURID</h2>
+      <table class="w-full border-collapse">
+        <tbody>
+          <tr><td class="w-7 py-0.5 align-top">1.</td><td class="w-52 py-0.5 align-top">Nama Murid</td><td class="w-4 text-center align-top">:</td><td class="py-0.5 align-top">{{ st.nama_lengkap }}</td></tr>
+          <tr><td class="py-0.5 align-top">2.</td><td class="py-0.5 align-top">NIS</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.nis }}</td></tr>
+          <tr><td class="py-0.5 align-top">3.</td><td class="py-0.5 align-top">NISN</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.nisn }}</td></tr>
+          <tr><td class="py-0.5 align-top">4.</td><td class="py-0.5 align-top">Tempat, Tanggal Lahir</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ttl }}</td></tr>
+          <tr><td class="py-0.5 align-top">5.</td><td class="py-0.5 align-top">Jenis Kelamin</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.jenis_kelamin }}</td></tr>
+          <tr><td class="py-0.5 align-top">6.</td><td class="py-0.5 align-top">Agama</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.agama }}</td></tr>
+          <tr><td class="py-0.5 align-top">7.</td><td class="py-0.5 align-top">Pendidikan Sebelumnya</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.pendidikan_sebelumnya }}</td></tr>
+          <tr><td class="py-0.5 align-top">8.</td><td class="py-0.5 align-top">Alamat Murid</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.alamat_murid }}</td></tr>
+          <tr><td class="py-0.5 align-top">9.</td><td class="py-0.5 align-top">Diterima Tanggal</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.diterima_tanggal }}</td></tr>
+          <tr><td class="py-0.5 align-top">10.</td><td class="py-0.5 align-top">Nama Orang Tua</td><td class="text-center align-top">:</td><td></td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">a. Ayah</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.nama_ayah }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">b. Ibu</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.nama_ibu }}</td></tr>
+          <tr><td class="py-0.5 align-top">11.</td><td class="py-0.5 align-top">Pekerjaan Orang Tua</td><td class="text-center align-top">:</td><td></td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">a. Ayah</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.pekerjaan_ayah }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">b. Ibu</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.pekerjaan_ibu }}</td></tr>
+          <tr><td class="py-0.5 align-top">12.</td><td class="py-0.5 align-top">Alamat Orang Tua</td><td class="text-center align-top">:</td><td></td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">Jalan</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ortu_jalan }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">Kelurahan/Desa</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ortu_kelurahan }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">Kecamatan</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ortu_kecamatan }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">Kabupaten/Kota</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ortu_kab_kota }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">Provinsi</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.ortu_provinsi }}</td></tr>
+          <tr><td class="py-0.5 align-top">13.</td><td class="py-0.5 align-top">Wali Peserta Didik</td><td class="text-center align-top">:</td><td></td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">a. Nama</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.wali_nama }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">b. Pekerjaan</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.wali_pekerjaan }}</td></tr>
+          <tr><td></td><td class="pl-4 py-0.5 align-top">c. Alamat</td><td class="text-center align-top">:</td><td class="py-0.5 align-top">{{ st.wali_alamat }}</td></tr>
+        </tbody>
+      </table>
+
+      <div class="mt-10 flex items-start justify-between pl-14 pr-4">
+        <div class="w-24 h-32 border border-black flex items-center justify-center font-bold">
+          Foto 3x4
+        </div>
+        <div class="w-56">
+          <div>{{ tanggalRapor }}</div>
+          <div>Kepala Sekolah</div>
+          <div class="h-16"></div>
+          <div>{{ kepalaSekolahNama }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
 </template>
+
+<style>
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+  .identity-print-page {
+    width: 100%;
+    padding: 20mm 22mm;
+    box-sizing: border-box;
+  }
+  .break-after-page {
+    page-break-after: always;
+    break-after: page;
+  }
+}
+</style>

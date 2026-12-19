@@ -4,6 +4,7 @@ import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showSuccess, showError } from '../services/swal';
 import kopResmiImg from '../assets/kop-resmi.png';
+import AksiRanking from '../components/report-card/AksiRanking.vue';
 
 interface AksiItem {
   key: string;
@@ -53,7 +54,12 @@ const exporting = ref(false);
 const importInputRef = ref<HTMLInputElement | null>(null);
 const editingStudent = ref<AksiStudentRow | null>(null);
 const printStudent = ref<AksiStudentRow | null>(null);
+const showRankingPage = ref(false);
 const globalTanggalRapor = ref<string>('Purwokerto, 20 Desember 2026');
+
+const selectedAcademicYearName = computed(() => {
+  return academicYears.value.find((y) => String(y.id) === String(selectedAcademicYearId.value))?.nama || '-';
+});
 
 const allItems = computed(() => template.value.flatMap((c) => c.items));
 
@@ -326,6 +332,17 @@ onMounted(() => {
 
 <template>
   <div class="space-y-6">
+    <AksiRanking
+      v-if="showRankingPage"
+      :students="students"
+      :template="template"
+      :class-name="currentClass?.nama || '-'"
+      :academic-year-name="selectedAcademicYearName"
+      :semester="selectedSemester"
+      @back="showRankingPage = false"
+    />
+
+    <template v-else>
     <!-- HEADER -->
     <div class="print:hidden bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div>
@@ -346,6 +363,14 @@ onMounted(() => {
           class="hidden"
           @change="handleImportFile"
         />
+        <button
+          type="button"
+          @click="showRankingPage = true"
+          :disabled="loading || students.length === 0"
+          class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors shadow-sm cursor-pointer disabled:opacity-50"
+        >
+          🏆 Peringkat
+        </button>
         <button
           type="button"
           @click="handleExport"
@@ -629,6 +654,7 @@ onMounted(() => {
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 

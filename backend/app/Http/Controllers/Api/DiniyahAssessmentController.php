@@ -23,11 +23,10 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 class DiniyahAssessmentController extends Controller
 {
     public const SUBJECTS = [
-        ['key' => 'tajwid_turutan', 'label' => 'Tajwid dan Turutan', 'arabic' => 'تجويد'],
-        ['key' => 'fiqih_tauhid', 'label' => 'Fiqih dan Tauhid', 'arabic' => 'تَوْحِيْدٌ فقه'],
-        ['key' => 'alloghotul_arab', 'label' => 'Alloghotul / Bahasa Arab', 'arabic' => 'اللغة'],
+        ['key' => 'tajwid_turutan', 'label' => 'Tajwid', 'arabic' => 'تجويد'],
+        ['key' => 'fiqih_tauhid', 'label' => 'Fiqih dan Tauhid', 'arabic' => 'فقه وَتَوْحِيْدٌ'],
+        ['key' => 'bahasa_arab', 'label' => 'Bahasa Arab', 'arabic' => 'لغة العربية'],
         ['key' => 'nahwu', 'label' => 'Nahwu', 'arabic' => 'نحو'],
-        ['key' => 'sorof', 'label' => 'Sorof', 'arabic' => 'صرف'],
         ['key' => 'khot', 'label' => 'Khot', 'arabic' => 'خط'],
     ];
 
@@ -58,13 +57,17 @@ class DiniyahAssessmentController extends Controller
 
         $rows = $students->map(function ($st) use ($assessments) {
             $a = $assessments->get($st->id);
+            $scores = $a?->scores ?? [];
+            if (!isset($scores['bahasa_arab']) && isset($scores['alloghotul_arab'])) {
+                $scores['bahasa_arab'] = $scores['alloghotul_arab'];
+            }
             return [
                 'student_id' => $st->id,
                 'nis' => $st->nis ?: '-',
                 'nisn' => $st->nisn ?: '-',
                 'nama_lengkap' => $st->nama_lengkap,
                 'assessment_id' => $a?->id,
-                'scores' => $a?->scores ?? [],
+                'scores' => $scores,
                 'attendance' => $a?->attendance ?? [
                     'sakit' => ['s1' => null, 's2' => null],
                     'izin' => ['s1' => null, 's2' => null],
@@ -96,7 +99,7 @@ class DiniyahAssessmentController extends Controller
                     'wali_kelas_nama' => $waliName,
                 ],
                 'academic_year' => $academicYear ? ['id' => $academicYear->id, 'nama' => $academicYear->nama] : null,
-                'madrasah_nama' => 'Madrasah Diniyah Al Qudsy',
+                'madrasah_nama' => 'Madrasah Diniyah Al-Qudsy',
                 'subjects' => self::SUBJECTS,
                 'students' => $rows,
             ],
