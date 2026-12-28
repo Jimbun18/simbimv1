@@ -28,9 +28,25 @@ const message = ref<{ type: 'success' | 'error' | 'warning'; text: string } | nu
 // Shared filters & dropdowns
 const classes = ref<any[]>([])
 const academicYears = ref<any[]>([])
+const semesters = ref<any[]>([])
 const selectedClassId = ref<string | number>('')
 const selectedSemester = ref<'Gasal' | 'Genap'>('Gasal')
 const selectedAcademicYearId = ref<string | number>('')
+
+const currentSemesterObj = computed(() => {
+  const semKey = selectedSemester.value.toLowerCase()
+  return semesters.value.find(
+    (s: any) =>
+      String(s.academic_year_id) === String(selectedAcademicYearId.value) &&
+      String(s.semester).toLowerCase() === semKey
+  ) || null
+})
+
+const isCurrentSemesterLocked = computed(() => {
+  const sem = currentSemesterObj.value
+  if (!sem) return false
+  return Boolean(sem.is_locked) || sem.status === 'terkunci'
+})
 // Rapor Triwulan memiliki 2 format (Karakter & Tematik) untuk Triwulan 1 maupun Triwulan 3
 const triwulanJenisRapor = ref<'karakter_lifeskill' | 'triwulan_tematik'>('karakter_lifeskill')
 const selectedJenisRapor = ref<'karakter_lifeskill' | 'triwulan_tematik' | 'kurikulum_merdeka'>('karakter_lifeskill')
@@ -94,11 +110,25 @@ watch(
 // Fetch master classes & academic years & school profile
 const fetchMasterData = async () => {
   try {
-    const [classesRes, yearsRes, profileRes] = await Promise.allSettled([
+    const [classesRes, yearsRes, profileRes, semRes] = await Promise.allSettled([
       api.get('/classes?all=true'),
       api.get('/academic-years'),
       api.get('/school-profile'),
+      api.get('/semesters'),
     ])
+
+    if (semRes.status === 'fulfilled' && semRes.value.data.success) {
+      semesters.value = semRes.value.data.data || []
+      // Jika URL belum menentukan ?periode=, arahkan default ke semester yang sedang aktif
+      if (!route.query.periode) {
+        const activeSem = semesters.value.find((s: any) => s.status === 'aktif')
+        if (activeSem) {
+          const targetPeriode =
+            String(activeSem.semester).toLowerCase() === 'genap' ? 'semester_2' : 'semester_1'
+          router.replace({ query: { ...route.query, periode: targetPeriode } })
+        }
+      }
+    }
 
     if (yearsRes.status === 'fulfilled' && yearsRes.value.data.success) {
       academicYears.value = yearsRes.value.data.data
@@ -152,6 +182,10 @@ const fetchMasterData = async () => {
 
 // Open Editor
 const handleOpenEditor = async (studentId: number, reportCardId?: number | null) => {
+  if (isCurrentSemesterLocked.value) {
+    showNotification('Semester ini sudah ditutup dan dikunci. Rapor hanya dapat dilihat atau dicetak.', 'warning')
+    return
+  }
   loading.value = true
   try {
     let res
@@ -390,6 +424,7 @@ onMounted(() => {
           :jenis-rapor="selectedJenisRapor"
           :classes="classes"
           :academic-years="academicYears"
+          :is-semester-locked="isCurrentSemesterLocked"
           v-model:selected-class-id="selectedClassId"
           v-model:selected-academic-year-id="selectedAcademicYearId"
           v-model:selected-semester="selectedSemester"

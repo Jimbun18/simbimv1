@@ -59,6 +59,28 @@ const showNotesTab = computed(() => {
 const showRevisionModal = ref(false);
 const revisionNoteInput = ref('');
 
+// Ambil tingkat kelas (1-6) dari data rapor yang sedang dibuka
+const getReportCardTingkat = (): number | null => {
+  const card: any = activeReportCard.value;
+  const tingkat = card?.student?.school_class?.tingkat ?? card?.school_class?.tingkat;
+  if (tingkat !== undefined && tingkat !== null && !isNaN(Number(tingkat))) {
+    return Number(tingkat);
+  }
+  const className = card?.student?.school_class?.nama ?? card?.school_class?.nama ?? '';
+  const match = String(className).match(/\b([1-6])\b/);
+  return match ? Number(match[1]) : null;
+};
+
+// Auto predicate & capaian kompetensi calculation from score
+const calculatePredicate = (score?: number | null | string): string => {
+  if (score === null || score === undefined || score === '' || isNaN(Number(score))) return '-';
+  const num = Number(score);
+  if (num >= 92) return 'A';
+  if (num >= 83) return 'B';
+  if (num >= 75) return 'C';
+  return 'D';
+};
+
 // Auto setup default extracurriculars & template note for triwulan_tematik
 watch(
   () => activeReportCard.value,
@@ -99,29 +121,6 @@ watch(
   },
   { immediate: true }
 );
-
-
-// Ambil tingkat kelas (1-6) dari data rapor yang sedang dibuka
-const getReportCardTingkat = (): number | null => {
-  const card: any = activeReportCard.value;
-  const tingkat = card?.student?.school_class?.tingkat ?? card?.school_class?.tingkat;
-  if (tingkat !== undefined && tingkat !== null && !isNaN(Number(tingkat))) {
-    return Number(tingkat);
-  }
-  const className = card?.student?.school_class?.nama ?? card?.school_class?.nama ?? '';
-  const match = String(className).match(/\b([1-6])\b/);
-  return match ? Number(match[1]) : null;
-};
-
-// Auto predicate & capaian kompetensi calculation from score
-const calculatePredicate = (score?: number | null | string): string => {
-  if (score === null || score === undefined || score === '' || isNaN(Number(score))) return '-';
-  const num = Number(score);
-  if (num >= 92) return 'A';
-  if (num >= 83) return 'B';
-  if (num >= 75) return 'C';
-  return 'D';
-};
 
 const handleGradeScoreInput = (g: SubjectGrade) => {
   const pred = calculatePredicate(g.nilai_akhir);

@@ -7,7 +7,9 @@ use App\Models\AcademicYear;
 use App\Models\AksiAssessment;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Services\PeriodLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -193,6 +195,12 @@ class AksiAssessmentController extends Controller
         $this->authorizeAksiAccess($request, $classId);
         $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
         $semester = in_array($validated['semester'] ?? 'Gasal', ['2', 'Genap'], true) ? 'Genap' : 'Gasal';
+        $semModel = Semester::where('academic_year_id', $academicYearId)
+            ->where('semester', strtolower($semester))
+            ->first();
+        if ($semModel) {
+            PeriodLockService::validateSemesterNotLocked($semModel);
+        }
         $userId = $request->user()?->id;
 
         $schoolClass = SchoolClass::findOrFail($classId);
@@ -473,6 +481,12 @@ class AksiAssessmentController extends Controller
         $this->authorizeAksiAccess($request, $classId);
         $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
         $semester = in_array($validated['semester'] ?? 'Gasal', ['2', 'Genap'], true) ? 'Genap' : 'Gasal';
+        $semModel = Semester::where('academic_year_id', $academicYearId)
+            ->where('semester', strtolower($semester))
+            ->first();
+        if ($semModel) {
+            PeriodLockService::validateSemesterNotLocked($semModel);
+        }
         $userId = $request->user()?->id;
 
         $schoolClass = SchoolClass::findOrFail($classId);

@@ -7,7 +7,9 @@ use App\Models\AcademicYear;
 use App\Models\DiniyahAssessment;
 use App\Models\SchoolClass;
 use App\Models\SchoolProfile;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Services\PeriodLockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -127,6 +129,12 @@ class DiniyahAssessmentController extends Controller
         $this->authorizeDiniyahAccess($request, $schoolClass);
 
         $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
+        $semesters = Semester::where('academic_year_id', $academicYearId)->get()->keyBy(fn($s) => strtolower($s->semester));
+        $s1Locked = (bool) $semesters->get('gasal')?->is_locked;
+        $s2Locked = (bool) $semesters->get('genap')?->is_locked;
+        if ($s1Locked && $s2Locked) {
+            PeriodLockService::validateSemesterNotLocked($semesters->get('genap') ?? $semesters->get('gasal'));
+        }
         $userId = $request->user()->id;
 
         DB::transaction(function () use ($validated, $classId, $academicYearId, $userId) {
@@ -323,6 +331,12 @@ class DiniyahAssessmentController extends Controller
         $this->authorizeDiniyahAccess($request, $schoolClass);
 
         $academicYearId = $validated['academic_year_id'] ?? AcademicYear::getActive()?->id ?? AcademicYear::latest()->value('id');
+        $semesters = Semester::where('academic_year_id', $academicYearId)->get()->keyBy(fn($s) => strtolower($s->semester));
+        $s1Locked = (bool) $semesters->get('gasal')?->is_locked;
+        $s2Locked = (bool) $semesters->get('genap')?->is_locked;
+        if ($s1Locked && $s2Locked) {
+            PeriodLockService::validateSemesterNotLocked($semesters->get('genap') ?? $semesters->get('gasal'));
+        }
         $userId = $request->user()->id;
 
         $spreadsheet = IOFactory::load($request->file('file')->getRealPath());

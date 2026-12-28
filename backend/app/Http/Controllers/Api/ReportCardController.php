@@ -2123,7 +2123,7 @@ class ReportCardController extends Controller
             ->orderBy('academic_year_id', 'desc')
             ->get();
 
-        // Ambil semua rapor yang pernah dibuat untuk siswa ini
+        // Ambil semua rapor yang pernah dibuat untuk siswa ini (Umum/Triwulan/Semester)
         $reportCards = ReportCard::where('student_id', $studentId)
             ->with([
                 'academicYear:id,nama,status',
@@ -2137,8 +2137,22 @@ class ReportCardController extends Controller
             ->orderBy('id', 'desc')
             ->get();
 
+        // Ambil juga arsip Rapor AKSI & Rapor Diniyah siswa
+        $aksiAssessments = \App\Models\AksiAssessment::where('student_id', $studentId)
+            ->with(['academicYear:id,nama,status', 'schoolClass:id,nama,nama_kelas,tingkat'])
+            ->orderBy('academic_year_id', 'desc')
+            ->orderBy('semester', 'asc')
+            ->get();
+
+        $diniyahAssessments = \App\Models\DiniyahAssessment::where('student_id', $studentId)
+            ->with(['academicYear:id,nama,status', 'schoolClass:id,nama,nama_kelas,tingkat'])
+            ->orderBy('academic_year_id', 'desc')
+            ->get();
+
         // Kumpulkan ID tahun ajaran yang terkait
         $yearIds = $reportCards->pluck('academic_year_id')
+            ->merge($aksiAssessments->pluck('academic_year_id'))
+            ->merge($diniyahAssessments->pluck('academic_year_id'))
             ->merge($enrollments->pluck('academic_year_id'))
             ->filter()
             ->unique();
@@ -2159,6 +2173,8 @@ class ReportCardController extends Controller
         foreach ($academicYears as $ay) {
             $enrollment = $enrollments->firstWhere('academic_year_id', $ay->id);
             $yearReports = $reportCards->where('academic_year_id', $ay->id)->values();
+            $yearAksi = $aksiAssessments->where('academic_year_id', $ay->id)->values();
+            $yearDiniyah = $diniyahAssessments->where('academic_year_id', $ay->id)->values();
 
             $groupedByYear[] = [
                 'academic_year' => [
@@ -2169,9 +2185,11 @@ class ReportCardController extends Controller
                 'class' => $enrollment?->schoolClass ?? ($student->schoolClass ?? null),
                 'status_kelas' => $enrollment?->status_kelas ?? 'aktif',
                 'nomor_absen' => $enrollment?->nomor_absen ?? null,
-                'total_rapor' => $yearReports->count(),
+                'total_rapor' => $yearReports->count() + $yearAksi->count() + $yearDiniyah->count(),
                 'final_count' => $yearReports->where('status', 'final')->count(),
                 'report_cards' => $yearReports,
+                'aksi_assessments' => $yearAksi,
+                'diniyah_assessments' => $yearDiniyah,
             ];
         }
 
@@ -2190,6 +2208,8 @@ class ReportCardController extends Controller
                 ],
                 'timeline' => $groupedByYear,
                 'all_report_cards' => $reportCards,
+                'all_aksi_assessments' => $aksiAssessments,
+                'all_diniyah_assessments' => $diniyahAssessments,
             ],
         ]);
     }

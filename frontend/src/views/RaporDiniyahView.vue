@@ -39,8 +39,30 @@ interface DiniyahStudentRow {
 
 const classes = ref<any[]>([]);
 const academicYears = ref<any[]>([]);
+const semesters = ref<any[]>([]);
 const selectedClassId = ref<number | string>('');
 const selectedAcademicYearId = ref<number | string>('');
+
+const isS1Locked = computed(() => {
+  const sem = semesters.value.find(
+    (s: any) =>
+      String(s.academic_year_id) === String(selectedAcademicYearId.value) &&
+      String(s.semester).toLowerCase() === 'gasal'
+  );
+  return Boolean(sem?.is_locked) || sem?.status === 'terkunci';
+});
+
+const isS2Locked = computed(() => {
+  const sem = semesters.value.find(
+    (s: any) =>
+      String(s.academic_year_id) === String(selectedAcademicYearId.value) &&
+      String(s.semester).toLowerCase() === 'genap'
+  );
+  return Boolean(sem?.is_locked) || sem?.status === 'terkunci';
+});
+
+const isBothSemestersLocked = computed(() => isS1Locked.value && isS2Locked.value);
+const isReadOnlyOrLocked = computed(() => auth.isReadOnly || isBothSemestersLocked.value);
 const subjects = ref<DiniyahSubject[]>([]);
 const students = ref<DiniyahStudentRow[]>([]);
 const currentClass = ref<any>(null);
@@ -128,9 +150,10 @@ const defaultNextClass = computed(() => {
 
 const fetchMasterData = async () => {
   try {
-    const [clsRes, ayRes] = await Promise.all([
+    const [clsRes, ayRes, semRes] = await Promise.all([
       api.get('/classes?all=true'),
       api.get('/academic-years'),
+      api.get('/semesters'),
     ]);
     let allClasses = (clsRes.data.data || []).filter((cl: any) => Number(cl.tingkat) >= 4);
 
@@ -145,15 +168,21 @@ const fetchMasterData = async () => {
 
     classes.value = allClasses;
     academicYears.value = ayRes.data.data || [];
+    semesters.value = semRes.data.data || [];
 
     if (classes.value.length > 0) {
       selectedClassId.value = classes.value[0].id;
     }
-    const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
-    if (activeAy) {
-      selectedAcademicYearId.value = activeAy.id;
-    } else if (academicYears.value.length > 0) {
-      selectedAcademicYearId.value = academicYears.value[0].id;
+    const activeSem = semesters.value.find((s: any) => s.status === 'aktif');
+    if (activeSem) {
+      selectedAcademicYearId.value = activeSem.academic_year_id;
+    } else {
+      const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
+      if (activeAy) {
+        selectedAcademicYearId.value = activeAy.id;
+      } else if (academicYears.value.length > 0) {
+        selectedAcademicYearId.value = academicYears.value[0].id;
+      }
     }
 
     await loadDiniyah();
@@ -230,7 +259,7 @@ const loadDiniyah = async () => {
 };
 
 const saveAll = async (silent = false) => {
-  if (!selectedClassId.value || auth.isReadOnly || students.value.length === 0) return;
+  if (!selectedClassId.value || isReadOnlyOrLocked.value || students.value.length === 0) return;
   if (autoSaveTimer) {
     clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
@@ -434,7 +463,7 @@ onMounted(() => {
           {{ exporting ? 'Mengunduh...' : '📥 Export Excel / Template' }}
         </button>
         <button
-          v-if="!auth.isReadOnly"
+          v-if="!isReadOnlyOrLocked"
           type="button"
           @click="triggerImport"
           :disabled="importing || loading || !selectedClassId"
@@ -462,7 +491,7 @@ onMounted(() => {
           {{ autoSaveStatus === 'saving' ? 'Menyimpan otomatis...' : autoSaveStatus === 'saved' ? 'Tersimpan otomatis ✓' : 'Gagal auto-save' }}
         </span>
         <button
-          v-if="!auth.isReadOnly"
+          v-if="!isReadOnlyOrLocked"
           type="button"
           @click="saveAll(false)"
           :disabled="saving || loading || students.length === 0"

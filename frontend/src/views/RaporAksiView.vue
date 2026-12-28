@@ -37,9 +37,23 @@ const auth = useAuthStore();
 
 const classes = ref<any[]>([]);
 const academicYears = ref<any[]>([]);
+const semesters = ref<any[]>([]);
 const selectedClassId = ref<string | number>('');
 const selectedAcademicYearId = ref<string | number>('');
 const selectedSemester = ref<'Gasal' | 'Genap'>('Gasal');
+
+const isSemesterLocked = computed(() => {
+  const semKey = selectedSemester.value.toLowerCase();
+  const sem = semesters.value.find(
+    (s: any) =>
+      String(s.academic_year_id) === String(selectedAcademicYearId.value) &&
+      String(s.semester).toLowerCase() === semKey
+  );
+  if (!sem) return false;
+  return Boolean(sem.is_locked) || sem.status === 'terkunci';
+});
+
+const isReadOnlyOrLocked = computed(() => auth.isReadOnly || isSemesterLocked.value);
 
 const template = ref<AksiCategory[]>([]);
 const students = ref<AksiStudentRow[]>([]);
@@ -113,9 +127,10 @@ const recalculateStudent = (st: AksiStudentRow) => {
 
 const fetchMasterData = async () => {
   try {
-    const [clsRes, ayRes] = await Promise.all([
+    const [clsRes, ayRes, semRes] = await Promise.all([
       api.get('/classes?all=true'),
       api.get('/academic-years'),
+      api.get('/semesters'),
     ]);
     let allClasses = clsRes.data.data || [];
     if (!auth.canMonitor && auth.isWaliKelas) {
@@ -128,15 +143,22 @@ const fetchMasterData = async () => {
     }
     classes.value = allClasses;
     academicYears.value = ayRes.data.data || [];
+    semesters.value = semRes.data.data || [];
 
     if (classes.value.length > 0) {
       selectedClassId.value = classes.value[0].id;
     }
-    const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
-    if (activeAy) {
-      selectedAcademicYearId.value = activeAy.id;
-    } else if (academicYears.value.length > 0) {
-      selectedAcademicYearId.value = academicYears.value[0].id;
+    const activeSem = semesters.value.find((s: any) => s.status === 'aktif');
+    if (activeSem) {
+      selectedAcademicYearId.value = activeSem.academic_year_id;
+      selectedSemester.value = String(activeSem.semester).toLowerCase() === 'genap' ? 'Genap' : 'Gasal';
+    } else {
+      const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
+      if (activeAy) {
+        selectedAcademicYearId.value = activeAy.id;
+      } else if (academicYears.value.length > 0) {
+        selectedAcademicYearId.value = academicYears.value[0].id;
+      }
     }
 
     await loadAksi();
@@ -200,7 +222,7 @@ const loadAksi = async () => {
 };
 
 const saveAll = async () => {
-  if (!selectedClassId.value || auth.isReadOnly) return;
+  if (!selectedClassId.value || isReadOnlyOrLocked.value) return;
   saving.value = true;
   try {
     const res = await api.post('/aksi-assessments/batch', {
@@ -380,7 +402,7 @@ onMounted(() => {
           {{ exporting ? 'Mengunduh...' : 'Export Excel / Template' }}
         </button>
         <button
-          v-if="!auth.isReadOnly"
+          v-if="!isReadOnlyOrLocked"
           type="button"
           @click="triggerImport"
           :disabled="importing || loading || !selectedClassId"
@@ -389,7 +411,7 @@ onMounted(() => {
           {{ importing ? 'Mengimpor...' : 'Import Excel Kelas' }}
         </button>
         <button
-          v-if="!auth.isReadOnly"
+          v-if="!isReadOnlyOrLocked"
           type="button"
           @click="saveAll"
           :disabled="saving || loading || students.length === 0"
@@ -425,7 +447,7 @@ onMounted(() => {
         <label class="block font-bold text-slate-600 mb-1">Tanggal Rapor (Otomatis Semua Siswa)</label>
         <input
           v-model="globalTanggalRapor"
-          :disabled="auth.isReadOnly"
+          :disabled="isReadOnlyOrLocked"
           placeholder="Contoh: Purwokerto, 20 Desember 2026"
           class="w-full border border-slate-200 rounded-xl px-3 py-2 font-semibold text-slate-800 bg-slate-50/70 focus:outline-none focus:ring-2 focus:ring-emerald-500"
         />
@@ -494,7 +516,7 @@ onMounted(() => {
                   @click="openEditModal(st)"
                   class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold transition-colors cursor-pointer"
                 >
-                  {{ auth.isReadOnly ? 'Lihat Nilai' : 'Input Nilai' }}
+                  {{ isReadOnlyOrLocked ? 'Lihat Nilai' : 'Input Nilai' }}
                 </button>
                 <button
                   type="button"
@@ -536,7 +558,7 @@ onMounted(() => {
                   <select
                     v-model.number="editingStudent.scores[item.key].angka"
                     @change="recalculateStudent(editingStudent)"
-                    :disabled="auth.isReadOnly"
+                    :disabled="isReadOnlyOrLocked"
                     class="border border-slate-200 rounded-lg px-2 py-1 font-bold text-slate-800 bg-white"
                   >
                     <option :value="null">-</option>

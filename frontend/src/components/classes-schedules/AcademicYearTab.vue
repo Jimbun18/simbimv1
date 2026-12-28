@@ -84,6 +84,74 @@ const handleActivateSemester = async (sem: any) => {
   }
 };
 
+// Modal Tutup Semester + Checklist Rapor
+const showCloseSemesterModal = ref(false);
+const closingSemester = ref<any>(null);
+const loadingChecklist = ref(false);
+const submittingClose = ref(false);
+const closeChecklist = ref<{
+  semester: string;
+  status: string;
+  total_rapor: number;
+  rapor_draft: number;
+  rapor_disetujui: number;
+  rapor_final: number;
+  can_close_cleanly: boolean;
+} | null>(null);
+const forceClose = ref(false);
+const forceReason = ref('');
+
+const openCloseSemesterModal = async (sem: any) => {
+  closingSemester.value = sem;
+  closeChecklist.value = null;
+  forceClose.value = false;
+  forceReason.value = '';
+  showCloseSemesterModal.value = true;
+  loadingChecklist.value = true;
+
+  try {
+    const res = await api.get(`/semesters/${sem.id}/checklist`);
+    if (res.data.success) {
+      closeChecklist.value = res.data.data;
+    }
+  } catch (err: any) {
+    showError('Gagal Memuat Checklist!', err, 'Tidak dapat mengambil checklist pra-penutupan semester.');
+    showCloseSemesterModal.value = false;
+  } finally {
+    loadingChecklist.value = false;
+  }
+};
+
+const handleCloseSemester = async () => {
+  if (!closingSemester.value) return;
+  if (closeChecklist.value && !closeChecklist.value.can_close_cleanly) {
+    if (!forceClose.value) return;
+    if (forceReason.value.trim().length < 5) {
+      showError('Alasan Wajib Diisi!', null, 'Alasan paksa tutup minimal 5 karakter.');
+      return;
+    }
+  }
+
+  submittingClose.value = true;
+  try {
+    const res = await api.post(`/semesters/${closingSemester.value.id}/close`, {
+      force_close: forceClose.value,
+      force_reason: forceClose.value ? forceReason.value.trim() : null,
+    });
+    if (res.data.success) {
+      showSuccess('Semester Ditutup!', res.data.message || 'Semester berhasil ditutup dan dikunci.');
+      showCloseSemesterModal.value = false;
+      closingSemester.value = null;
+      await fetchAcademicYearsData();
+      emit('updated');
+    }
+  } catch (err: any) {
+    showError('Gagal Menutup Semester!', err, 'Terjadi kesalahan saat menutup semester.');
+  } finally {
+    submittingClose.value = false;
+  }
+};
+
 // Modal Buat Tahun Ajaran
 const showCreateYearModal = ref(false);
 const newYearForm = ref({
@@ -310,7 +378,16 @@ defineExpose({
                 >
                   Aktifkan
                 </button>
-                <span v-else class="text-[10px] font-black text-emerald-700">Aktif Sekarang</span>
+                <div v-else class="flex items-center gap-1.5">
+                  <span class="text-[10px] font-black text-emerald-700">Aktif Sekarang</span>
+                  <button
+                    @click="openCloseSemesterModal(sem)"
+                    class="px-2 py-0.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-[10px] font-bold border border-rose-200 transition cursor-pointer"
+                    title="Tutup dan kunci semester ini setelah cek checklist rapor"
+                  >
+                    Tutup
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -564,6 +641,100 @@ defineExpose({
           </button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Modal Tutup Semester & Checklist Rapor -->
+  <div
+    v-if="showCloseSemesterModal"
+    class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+    @click.self="showCloseSemesterModal = false"
+  >
+    <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="p-5 bg-rose-50 border-b border-rose-100">
+        <h3 class="text-base font-black text-rose-900">Tutup & Kunci Semester</h3>
+        <p class="text-xs text-rose-700 mt-0.5">
+          {{ closeChecklist?.semester || closingSemester?.nama || `Semester ${closingSemester?.semester}` }}
+        </p>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <div v-if="loadingChecklist" class="py-6 text-center text-slate-500 font-semibold">
+          Memeriksa checklist rapor...
+        </div>
+
+        <template v-else-if="closeChecklist">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <p class="text-[10px] font-bold uppercase text-slate-400">Total Rapor</p>
+              <p class="text-lg font-black text-slate-800 mt-0.5">{{ closeChecklist.total_rapor }}</p>
+            </div>
+            <div
+              class="rounded-xl border p-3"
+              :class="closeChecklist.rapor_draft > 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'"
+            >
+              <p class="text-[10px] font-bold uppercase" :class="closeChecklist.rapor_draft > 0 ? 'text-amber-600' : 'text-emerald-600'">
+                Rapor Draf
+              </p>
+              <p class="text-lg font-black mt-0.5" :class="closeChecklist.rapor_draft > 0 ? 'text-amber-800' : 'text-emerald-800'">
+                {{ closeChecklist.rapor_draft }}
+              </p>
+            </div>
+            <div class="rounded-xl bg-sky-50 border border-sky-200 p-3">
+              <p class="text-[10px] font-bold uppercase text-sky-600">Disetujui (akan jadi Final)</p>
+              <p class="text-lg font-black text-sky-800 mt-0.5">{{ closeChecklist.rapor_disetujui }}</p>
+            </div>
+            <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
+              <p class="text-[10px] font-bold uppercase text-emerald-600">Sudah Final</p>
+              <p class="text-lg font-black text-emerald-800 mt-0.5">{{ closeChecklist.rapor_final }}</p>
+            </div>
+          </div>
+
+          <div
+            v-if="closeChecklist.can_close_cleanly"
+            class="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-emerald-800 font-medium"
+          >
+            Semua rapor sudah bebas draf. Menutup semester akan memfinalisasi rapor berstatus <strong>Disetujui</strong> menjadi <strong>Final</strong> dan mengunci input data pada semester ini.
+          </div>
+
+          <div v-else class="space-y-3 rounded-xl bg-amber-50 border border-amber-200 p-3">
+            <p class="text-amber-900 font-semibold">
+              Masih ada <strong>{{ closeChecklist.rapor_draft }} rapor berstatus Draf</strong>. Sebaiknya selesaikan dulu sebelum menutup semester.
+            </p>
+            <label class="flex items-start gap-2 cursor-pointer text-amber-900 font-bold">
+              <input v-model="forceClose" type="checkbox" class="mt-0.5 rounded border-amber-400 text-rose-600" />
+              <span>Abaikan Draf Rapor dan tetap tutup paksa semester ini</span>
+            </label>
+            <div v-if="forceClose">
+              <label class="block font-semibold text-amber-900 mb-1">Alasan Paksa Tutup * (min. 5 karakter)</label>
+              <textarea
+                v-model="forceReason"
+                rows="2"
+                placeholder="Contoh: Draf sisa akan diselesaikan lewat buka kunci sementara"
+                class="w-full border border-amber-300 bg-white rounded-xl p-2 text-xs focus:ring-2 focus:ring-rose-500 outline-none"
+              />
+            </div>
+          </div>
+        </template>
+
+        <div class="pt-3 border-t flex items-center justify-end gap-2">
+          <button
+            @click="showCloseSemesterModal = false"
+            type="button"
+            class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            @click="handleCloseSemester"
+            type="button"
+            :disabled="loadingChecklist || submittingClose || (!closeChecklist?.can_close_cleanly && !forceClose)"
+            class="px-5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-xl font-bold shadow-xs cursor-pointer"
+          >
+            {{ submittingClose ? 'Menutup...' : 'Ya, Tutup Semester' }}
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 </template>

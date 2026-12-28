@@ -34,11 +34,12 @@ const FALLBACK_SUBJECTS = [
 // Filter State
 const classes = ref<any[]>([]);
 const academicYears = ref<any[]>([]);
+const semesters = ref<any[]>([]);
 const selectedClassId = ref<string | number>('');
 const selectedAcademicYearId = ref<string | number>('');
 const selectedSemester = ref<'Gasal' | 'Genap'>('Gasal');
 const defaultSubjects = ref<any[]>([...FALLBACK_SUBJECTS]);
-const selectedSubjectName = ref<string>('Matematika');
+const selectedSubjectName = ref<string>('');
 
 // Status & Role Access State
 const isWaliKelas = ref<boolean>(false);
@@ -77,9 +78,26 @@ const currentSubjectSubmission = computed(() => {
   return subjectOverview.value[selectedSubjectName.value] || null;
 });
 
+const currentSemesterObj = computed(() => {
+  const semKey = selectedSemester.value.toLowerCase();
+  return semesters.value.find(
+    (s: any) =>
+      String(s.academic_year_id) === String(selectedAcademicYearId.value) &&
+      String(s.semester).toLowerCase() === semKey
+  ) || null;
+});
+
+const isSemesterLocked = computed(() => {
+  const sem = currentSemesterObj.value;
+  if (!sem) return false;
+  return Boolean(sem.is_locked) || sem.status === 'terkunci';
+});
+
 // Apakah formulir saat ini terkunci bagi guru yang sedang login
 const isLockedForCurrentTeacher = computed(() => {
-  // Jika Wali Kelas atau Admin, tidak pernah terkunci
+  // Jika semester sudah ditutup/terkunci -> TERKUNCI untuk semua role (termasuk Wali Kelas & Admin)
+  if (isSemesterLocked.value) return true;
+  // Jika Wali Kelas atau Admin, tidak pernah terkunci selama semester aktif
   if (isWaliKelas.value) return false;
   // Jika Guru Mapel biasa dan nilai sudah berstatus 'submitted' -> otomatis TERKUNCI!
   return currentSubjectSubmission.value?.status === 'submitted';
@@ -166,14 +184,16 @@ const calculateStudentGrade = (st: any, autoFillCapaian = true) => {
 // Fetch initial master data
 const fetchMasterData = async () => {
   try {
-    const [clsRes, ayRes, subRes] = await Promise.all([
+    const [clsRes, ayRes, subRes, semRes] = await Promise.all([
       api.get('/classes?all=true'),
       api.get('/academic-years'),
       api.get('/report-cards/default-subjects'),
+      api.get('/semesters'),
     ]);
 
     classes.value = clsRes.data.data || [];
     academicYears.value = ayRes.data.data || [];
+    semesters.value = semRes.data.data || [];
 
     // Ekstraksi daftar mata pelajaran dari API atau fallback
     const rawSubj = subRes.data?.data;
@@ -188,17 +208,23 @@ const fetchMasterData = async () => {
     if (classes.value.length > 0) {
       selectedClassId.value = classes.value[0].id;
     }
-    const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
-    if (activeAy) {
-      selectedAcademicYearId.value = activeAy.id;
-    } else if (academicYears.value.length > 0) {
-      selectedAcademicYearId.value = academicYears.value[0].id;
+
+    // Default Tahun Ajaran & Semester mengikuti semester yang sedang AKTIF
+    const activeSem = semesters.value.find((s: any) => s.status === 'aktif');
+    if (activeSem) {
+      selectedAcademicYearId.value = activeSem.academic_year_id;
+      selectedSemester.value = String(activeSem.semester).toLowerCase() === 'genap' ? 'Genap' : 'Gasal';
+    } else {
+      const activeAy = academicYears.value.find((ay: any) => ay.status === 'aktif');
+      if (activeAy) {
+        selectedAcademicYearId.value = activeAy.id;
+      } else if (academicYears.value.length > 0) {
+        selectedAcademicYearId.value = academicYears.value[0].id;
+      }
     }
 
-    if (defaultSubjects.value.length > 0) {
-      const defaultSubj = defaultSubjects.value.find((s: any) => s.nama === 'Matematika') || defaultSubjects.value[0];
-      selectedSubjectName.value = defaultSubj.nama;
-    }
+    // Default mata pelajaran kosong (belum dipilih)
+    selectedSubjectName.value = '';
 
     await loadGradeBook();
   } catch (err: any) {
@@ -229,8 +255,9 @@ const syncCurrentSubjectToRaw = (subjName?: string) => {
 
 // Render daftar murid & nilai untuk mapel yang sedang aktif secara instan dari cache data
 const renderActiveSubjectGrades = () => {
-  if (!selectedSubjectName.value && defaultSubjects.value.length > 0) {
-    selectedSubjectName.value = defaultSubjects.value[0].nama;
+  if (!selectedSubjectName.value) {
+    students.value = [];
+    return;
   }
 
   const rawStudents = rawStudentsData.value || [];
@@ -298,15 +325,6 @@ const loadGradeBook = async () => {
       isWaliKelas.value = Boolean(res.data.data.is_wali_kelas);
       assignedSubjects.value = res.data.data.assigned_subjects || [];
       subjectOverview.value = res.data.data.subject_overview || {};
-
-      // Jika belum ada mapel yang dipilih, pilih mapel pertama yang diampu atau default
-      if (!selectedSubjectName.value) {
-        if (!isWaliKelas.value && assignedSubjects.value.length > 0) {
-          selectedSubjectName.value = assignedSubjects.value[0];
-        } else if (defaultSubjects.value.length > 0) {
-          selectedSubjectName.value = defaultSubjects.value[0].nama;
-        }
-      }
 
       rawStudentsData.value = res.data.data.students || [];
       renderActiveSubjectGrades();
@@ -708,6 +726,7 @@ onMounted(() => {
             v-model="selectedSubjectName"
             class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 shadow-2xs"
           >
+            <option value="">-- Pilih Mata Pelajaran --</option>
             <option v-for="s in defaultSubjects" :key="s.nama" :value="s.nama">
               {{ s.nama }} ({{ s.kelompok }}) {{ assignedSubjects.includes(s.nama) ? '★ Mapel Anda' : '' }}
             </option>
@@ -932,8 +951,18 @@ onMounted(() => {
       </transition>
     </div>
 
+    <!-- BANNER SEMESTER TERKUNCI -->
+    <div v-if="isSemesterLocked" class="flex items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
+      <span class="text-lg">🔒</span>
+      <div>
+        <p class="font-black">Semester {{ selectedSemester }} Sudah Ditutup & Dikunci</p>
+        <p class="text-rose-700">Buku nilai pada semester ini hanya dapat <strong>dilihat dan dicetak</strong> (mode baca saja, tidak dapat diedit atau diimpor).</p>
+      </div>
+    </div>
+
     <!-- STATUS BANNER UNTUK MAPEL TERPILIH (LENGKAP DENGAN INDIKATOR KUNCI) -->
     <div
+      v-if="selectedSubjectName"
       class="p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
       :class="{
         'bg-emerald-50/90 border-emerald-300 text-emerald-950': currentSubjectSubmission?.status === 'submitted',
@@ -1023,6 +1052,13 @@ onMounted(() => {
       <div v-if="loading" class="py-24 text-center text-slate-400 space-y-3">
         <div class="animate-spin w-8 h-8 border-3 border-indigo-600 border-t-transparent rounded-full mx-auto"></div>
         <p class="text-xs font-bold text-slate-600">Memuat rincian nilai siswa {{ selectedSubjectName }}...</p>
+      </div>
+
+      <!-- Empty State: Belum Pilih Mapel -->
+      <div v-else-if="!selectedSubjectName" class="py-24 text-center text-slate-400 space-y-2">
+        <span class="text-4xl block">📘</span>
+        <h4 class="font-bold text-slate-700 text-sm">Pilih Mata Pelajaran Terlebih Dahulu</h4>
+        <p class="text-xs text-slate-400">Silakan pilih mata pelajaran pada dropdown di atas untuk melihat atau mengisi buku nilai.</p>
       </div>
 
       <!-- Empty State -->

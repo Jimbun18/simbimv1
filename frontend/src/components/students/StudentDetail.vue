@@ -850,7 +850,7 @@ onMounted(() => {
 
                 <div class="text-right text-[11px]">
                   <span class="text-slate-500">Total Rapor: </span>
-                  <strong class="text-slate-900">{{ yearBlock.report_cards?.length || 0 }}</strong>
+                  <strong class="text-slate-900">{{ yearBlock.total_rapor ?? ((yearBlock.report_cards?.length || 0) + (yearBlock.aksi_assessments?.length || 0) + (yearBlock.diniyah_assessments?.length || 0)) }}</strong>
                   <span class="mx-1">•</span>
                   <span class="text-emerald-700 font-bold">{{ yearBlock.final_count || 0 }} Disahkan KS</span>
                 </div>
@@ -858,7 +858,10 @@ onMounted(() => {
 
               <!-- Cards for each report card in this year -->
               <div class="p-4 sm:p-5">
-                <div v-if="!yearBlock.report_cards || yearBlock.report_cards.length === 0" class="text-slate-400 text-xs italic py-2">
+                <div
+                  v-if="(!yearBlock.report_cards || yearBlock.report_cards.length === 0) && (!yearBlock.aksi_assessments || yearBlock.aksi_assessments.length === 0) && (!yearBlock.diniyah_assessments || yearBlock.diniyah_assessments.length === 0)"
+                  class="text-slate-400 text-xs italic py-2"
+                >
                   Belum ada rapor yang dibuat pada tahun pelajaran ini.
                 </div>
                 <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -916,19 +919,91 @@ onMounted(() => {
 
                     <div class="mt-3 pt-2 flex items-center justify-between gap-2 border-t border-slate-200/60">
                       <router-link
-                        :to="`/rapor?class_id=${rc.class_id}&semester=${rc.semester}&jenis_rapor=${rc.jenis_rapor}`"
+                        :to="`/rapor?periode=${rc.jenis_rapor === 'kurikulum_merdeka' ? (String(rc.semester).toLowerCase() === 'genap' ? 'semester_2' : 'semester_1') : (String(rc.semester).toLowerCase() === 'genap' ? 'triwulan_3' : 'triwulan_1')}&class_id=${rc.class_id}`"
                         class="px-2.5 py-1 bg-white hover:bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700 transition"
                       >
                         Buka di Menu Rapor
                       </router-link>
 
                       <router-link
-                        :to="`/rapor?class_id=${rc.class_id}&semester=${rc.semester}&jenis_rapor=${rc.jenis_rapor}`"
+                        :to="`/rapor?periode=${rc.jenis_rapor === 'kurikulum_merdeka' ? (String(rc.semester).toLowerCase() === 'genap' ? 'semester_2' : 'semester_1') : (String(rc.semester).toLowerCase() === 'genap' ? 'triwulan_3' : 'triwulan_1')}&class_id=${rc.class_id}`"
                         class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition flex items-center gap-1 cursor-pointer"
                         title="Cetak format resmi dokumen rapor ini"
                       >
                         <span>🖨️</span>
                         <span>Cetak</span>
+                      </router-link>
+                    </div>
+                  </div>
+
+                  <!-- KARTU ARSIP RAPOR AKSI -->
+                  <div
+                    v-for="ak in (yearBlock.aksi_assessments || [])"
+                    :key="`aksi-${ak.id}`"
+                    class="p-4 rounded-2xl border bg-sky-50/40 border-sky-200 transition-all hover:shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-sky-100 text-sky-800">
+                          Rapor AKSI
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-white text-sky-700 border-sky-200">
+                          {{ ak.predikat || 'Tersimpan' }}
+                        </span>
+                      </div>
+                      <div class="text-xs font-black text-slate-800">
+                        Semester {{ String(ak.semester).toLowerCase() === 'genap' ? 'Genap' : 'Ganjil' }}
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        <span v-if="ak.indeks_prestasi !== null && ak.indeks_prestasi !== undefined">IP: <strong class="text-slate-800">{{ ak.indeks_prestasi }}</strong></span>
+                        <span v-if="ak.jumlah !== null && ak.jumlah !== undefined"> • Jumlah: <strong class="text-slate-800">{{ ak.jumlah }}</strong></span>
+                      </div>
+                      <div v-if="ak.tanggal_rapor" class="mt-2 pt-2 border-t border-sky-200/60 text-[10px] text-slate-500">
+                        Tanggal: <strong class="text-slate-700">{{ ak.tanggal_rapor }}</strong>
+                      </div>
+                    </div>
+                    <div class="mt-3 pt-2 flex items-center justify-end border-t border-sky-200/60">
+                      <router-link
+                        to="/rapor-aksi"
+                        class="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition"
+                      >
+                        Buka Rapor AKSI
+                      </router-link>
+                    </div>
+                  </div>
+
+                  <!-- KARTU ARSIP RAPOR DINIYAH -->
+                  <div
+                    v-for="dn in (yearBlock.diniyah_assessments || [])"
+                    :key="`diniyah-${dn.id}`"
+                    class="p-4 rounded-2xl border bg-teal-50/40 border-teal-200 transition-all hover:shadow-xs flex flex-col justify-between"
+                  >
+                    <div>
+                      <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800">
+                          Rapor Diniyah
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-white text-teal-700 border-teal-200">
+                          {{ dn.keputusan || 'Tersimpan' }}
+                        </span>
+                      </div>
+                      <div class="text-xs font-black text-slate-800">
+                        Madrasah Diniyah Al-Qudsy (S1 & S2)
+                      </div>
+                      <div class="text-[11px] text-slate-500 mt-0.5">
+                        <span v-if="dn.keputusan_kelas">Keputusan: <strong class="text-slate-800">{{ dn.keputusan_kelas }}</strong></span>
+                        <span v-else>Nilai semester 1 & 2 tersimpan</span>
+                      </div>
+                      <div v-if="dn.tanggal_rapor" class="mt-2 pt-2 border-t border-teal-200/60 text-[10px] text-slate-500">
+                        Tanggal: <strong class="text-slate-700">{{ dn.tanggal_rapor }}</strong>
+                      </div>
+                    </div>
+                    <div class="mt-3 pt-2 flex items-center justify-end border-t border-teal-200/60">
+                      <router-link
+                        to="/rapor-diniyah"
+                        class="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[11px] font-bold shadow-xs transition"
+                      >
+                        Buka Rapor Diniyah
                       </router-link>
                     </div>
                   </div>

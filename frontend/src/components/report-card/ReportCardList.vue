@@ -15,6 +15,7 @@ const props = defineProps<{
   selectedSemester: 'Gasal' | 'Genap';
   selectedPeriode: string;
   globalTempatTanggal?: string;
+  isSemesterLocked?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -1124,6 +1125,7 @@ defineExpose({
                     <!-- KONDISI 1: MENUNGGU VALIDASI (PRIORITAS REVIEW KS) -->
                     <template v-if="st.status === 'menunggu_validasi'">
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="emit('open-editor', st.student_id, st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer"
                         title="Periksa dan evaluasi capaian rapor siswa"
@@ -1134,6 +1136,7 @@ defineExpose({
                         <span>Cek Rapor</span>
                       </button>
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="handleValidateSingle(st.report_card_id)"
                         :disabled="validatingReport"
                         class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold transition-all shadow-xs cursor-pointer disabled:opacity-50"
@@ -1145,6 +1148,7 @@ defineExpose({
                         <span>Setujui</span>
                       </button>
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="openRevisionModal(st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         title="Kembalikan ke wali kelas dengan catatan perbaikan"
@@ -1159,6 +1163,7 @@ defineExpose({
                     <!-- KONDISI 2: SUDAH FINAL / DISETUJUI -->
                     <template v-else-if="st.status === 'final'">
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="emit('open-editor', st.student_id, st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         title="Lihat detail rapor yang telah disahkan"
@@ -1170,6 +1175,7 @@ defineExpose({
                         <span>Lihat</span>
                       </button>
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="openRevisionModal(st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2 py-1 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         title="Batalkan pengesahan untuk perbaikan darurat"
@@ -1184,6 +1190,7 @@ defineExpose({
                     <!-- KONDISI 3: PERLU REVISI -->
                     <template v-else-if="st.status === 'perlu_revisi'">
                       <button
+                        v-if="!props.isSemesterLocked"
                         @click="emit('open-editor', st.student_id, st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         title="Lihat status perbaikan wali kelas"
@@ -1197,7 +1204,15 @@ defineExpose({
 
                     <!-- KONDISI 4: DRAFT / BELUM ADA -->
                     <template v-else>
+                      <span
+                        v-if="props.isSemesterLocked"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed"
+                        title="Semester sudah ditutup dan dikunci"
+                      >
+                        🔒 Terkunci
+                      </span>
                       <button
+                        v-else
                         @click="emit('open-editor', st.student_id, st.report_card_id)"
                         class="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         title="Tinjau atau bantu pengisian rapor siswa"
@@ -1212,7 +1227,15 @@ defineExpose({
 
                   <!-- TAMPILAN UNTUK WALI KELAS (PENGISI RAPOR) -->
                   <template v-else>
+                    <span
+                      v-if="props.isSemesterLocked"
+                      class="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 text-slate-400 border border-slate-200 rounded-lg text-xs font-semibold cursor-not-allowed"
+                      title="Semester sudah ditutup dan dikunci"
+                    >
+                      🔒 Terkunci
+                    </span>
                     <button
+                      v-else
                       @click="emit('open-editor', st.student_id, st.report_card_id)"
                       class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer"
                       :class="st.status === 'final'
