@@ -25,26 +25,29 @@
       </span>
     </button>
 
-    <!-- Backdrop gelap khusus mobile -->
-    <div
-      v-if="isOpen"
-      @click="isOpen = false"
-      class="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[60] sm:hidden"
-    ></div>
-
-    <!-- Dropdown Panel Notifikasi (Full overlay di HP, dropdown di Laptop) -->
-    <transition
-      enter-active-class="transition duration-150 ease-out"
-      enter-from-class="transform scale-95 opacity-0"
-      enter-to-class="transform scale-100 opacity-100"
-      leave-active-class="transition duration-100 ease-in"
-      leave-from-class="transform scale-100 opacity-100"
-      leave-to-class="transform scale-95 opacity-0"
-    >
+    <!-- Teleport ke body saat di HP agar tidak terpotong backdrop-blur / h-16 header -->
+    <Teleport to="body" :disabled="!isMobile">
+      <!-- Backdrop gelap khusus mobile -->
       <div
-        v-if="isOpen"
-        class="fixed inset-x-3 top-16 bottom-6 flex flex-col sm:block sm:inset-auto sm:absolute sm:-right-4 sm:top-auto sm:mt-2 sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-[70] overflow-hidden text-slate-800"
+        v-if="isOpen && isMobile"
+        @click="isOpen = false"
+        class="fixed inset-0 bg-black/45 backdrop-blur-[1px] z-[9998]"
+      ></div>
+
+      <!-- Dropdown Panel Notifikasi (Full overlay di HP, dropdown di Laptop) -->
+      <transition
+        enter-active-class="transition duration-150 ease-out"
+        enter-from-class="transform scale-95 opacity-0"
+        enter-to-class="transform scale-100 opacity-100"
+        leave-active-class="transition duration-100 ease-in"
+        leave-from-class="transform scale-100 opacity-100"
+        leave-to-class="transform scale-95 opacity-0"
       >
+        <div
+          v-if="isOpen"
+          data-notif-panel
+          class="fixed inset-x-3 top-16 bottom-20 flex flex-col sm:block sm:inset-auto sm:absolute sm:-right-4 sm:top-auto sm:mt-2 sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-[9999] sm:z-50 overflow-hidden text-slate-800"
+        >
         <!-- Header Panel -->
         <div class="px-4 py-3 bg-gradient-to-r from-emerald-800 to-teal-800 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
@@ -183,7 +186,8 @@
           <span class="text-slate-400 text-[10px]">SIM-BIM Notifikasi</span>
         </div>
       </div>
-    </transition>
+      </transition>
+    </Teleport>
   </div>
 </template>
 
@@ -211,6 +215,12 @@ interface NotificationItem {
 
 const router = useRouter()
 const isOpen = ref(false)
+const isMobile = ref(typeof window !== 'undefined' ? window.innerWidth < 640 : false)
+const updateIsMobile = () => {
+  if (typeof window !== 'undefined') {
+    isMobile.value = window.innerWidth < 640
+  }
+}
 const loading = ref(false)
 const unreadCount = ref(0)
 const notifications = ref<NotificationItem[]>([])
@@ -329,12 +339,16 @@ const formatRelativeTime = (isoDate: string) => {
 }
 
 const handleClickOutside = (e: MouseEvent) => {
-  if (bellContainer.value && !bellContainer.value.contains(e.target as Node)) {
+  const target = e.target as HTMLElement | null
+  if (target?.closest?.('[data-notif-panel]')) return
+  if (bellContainer.value && !bellContainer.value.contains(target)) {
     isOpen.value = false
   }
 }
 
 onMounted(() => {
+  updateIsMobile()
+  window.addEventListener('resize', updateIsMobile)
   if (pushPermission.value === 'native') {
     registerCapacitorNotificationClickListener((url) => router.push(url)).catch(() => {})
     syncCapacitorLocalReminders().catch(() => {})
@@ -348,6 +362,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', updateIsMobile)
   document.removeEventListener('click', handleClickOutside)
   if (pollTimer) {
     clearInterval(pollTimer)
