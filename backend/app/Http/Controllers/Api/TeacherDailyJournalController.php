@@ -235,8 +235,9 @@ class TeacherDailyJournalController extends Controller
             ['11:45', '12:15', 'ISHOMA', 'pembiasaan'],
             ['12:15', '12:50', 'Student Diary / Kokurikuler', 'pembiasaan'],
             ['12:50', '13:25', 'Jam Pelajaran 6 / Student Diary', 'kbm'],
-            ['13:25', '14:30', 'Istirahat Siang / Persiapan Pulang', 'pembiasaan'],
-            ['14:30', '16:00', 'Program Madrasah Diniyah', 'madin'],
+            ['13:25', '13:30', 'Persiapan Pulang', 'pembiasaan'],
+            ['13:30', '14:00', 'Persiapan Madrasah Diniyah', 'pembiasaan'],
+            ['14:00', '15:30', 'Program Madrasah Diniyah', 'madin'],
         ];
 
         $isCovered = function (string $bStart, string $bEnd) use ($merged): bool {
@@ -580,7 +581,7 @@ class TeacherDailyJournalController extends Controller
             'class_id' => ['nullable', 'exists:classes,id'],
             'subject_id' => ['nullable', 'exists:subjects,id'],
             'jenis_entri' => ['required', 'in:kbm,tahfidz,program_pagi,pembiasaan,kokurikuler,madin,tugas_lain'],
-            'sub_tipe_tugas' => ['nullable', 'in:tupoksi,tugas_piket,pengembangan_diri,tugas_tambahan,dinas_luar'],
+            'sub_tipe_tugas' => ['nullable', 'in:tupoksi,tugas_piket,pengembangan_diri,tugas_tambahan,dinas_luar,spiritual_amaliah'],
             'judul_atau_materi' => ['nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string'],
             'status' => ['required', 'in:selesai,tugas_lain,dilewati'],

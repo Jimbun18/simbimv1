@@ -6,6 +6,7 @@ import { useAuthStore } from '../stores/auth'
 import { showConfirm, showSuccess, showError, confirmDeleteWithKeyword } from '../services/swal'
 import { formatDateTimeIndo } from '../utils/date'
 import { subscribeWebPush, sendTestPush } from '../services/pushNotification'
+import WrappedStoryModal from '../components/common/WrappedStoryModal.vue'
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -63,7 +64,11 @@ const settings = ref<any>({
   notif_channel_in_app: true,
   notif_channel_web_push: true,
   notif_channel_email: false,
+  wrapped_enabled: false,
+  wrapped_date: '',
+  wrapped_title: 'SIM-BIM Wrapped',
 })
+const showWrappedPreview = ref(false)
 const savingSettings = ref(false)
 const testingPush = ref(false)
 
@@ -284,6 +289,9 @@ const fetchSettingsAndProfile = async () => {
         notif_channel_in_app: String(flatSettings['notification.channels.in_app'] ?? '1') !== '0',
         notif_channel_web_push: String(flatSettings['notification.channels.web_push'] ?? '1') !== '0',
         notif_channel_email: String(flatSettings['notification.channels.email'] ?? '0') === '1',
+        wrapped_enabled: String(flatSettings['wrapped.enabled'] ?? '0') === '1',
+        wrapped_date: String(flatSettings['wrapped.date'] || ''),
+        wrapped_title: String(flatSettings['wrapped.title'] || 'SIM-BIM Wrapped'),
       }
     }
   } catch (err) {
@@ -321,6 +329,9 @@ const saveSettings = async () => {
       { key: 'notification.channels.in_app', value: settings.value.notif_channel_in_app ? '1' : '0' },
       { key: 'notification.channels.web_push', value: settings.value.notif_channel_web_push ? '1' : '0' },
       { key: 'notification.channels.email', value: settings.value.notif_channel_email ? '1' : '0' },
+      { key: 'wrapped.enabled', value: settings.value.wrapped_enabled ? '1' : '0' },
+      { key: 'wrapped.date', value: settings.value.wrapped_date || '' },
+      { key: 'wrapped.title', value: settings.value.wrapped_title?.trim() || 'SIM-BIM Wrapped' },
     ]
     try {
       await api.put('/settings', { settings: settingsPayload })
@@ -1085,6 +1096,57 @@ onMounted(() => {
           </div>
         </div>
 
+        <!-- Pengaturan SIM-BIM Wrapped -->
+        <div class="pt-5 border-t border-gray-100 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h4 class="font-bold text-gray-800 text-sm flex items-center gap-2">
+                <span>✨ SIM-BIM Wrapped</span>
+                <span
+                  class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase"
+                  :class="settings.wrapped_enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'"
+                >
+                  {{ settings.wrapped_enabled ? 'Aktif' : 'Nonaktif' }}
+                </span>
+              </h4>
+              <p class="text-xs text-gray-500">
+                Munculkan pop-up rangkuman <strong>bulanan</strong>, motivasi, &amp; kartu bagikan untuk Guru, Tendik, Kepsek, Admin, dan Pengawas.
+              </p>
+            </div>
+            <button
+              type="button"
+              @click="showWrappedPreview = true"
+              class="px-3.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition cursor-pointer shrink-0"
+            >
+              👁 Preview Wrapped
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-bold text-slate-800 block">Status Wrapped</span>
+                <span class="text-[11px] text-slate-500">Nyalakan / matikan pop-up</span>
+              </div>
+              <label class="relative inline-flex items-center cursor-pointer shrink-0">
+                <input v-model="settings.wrapped_enabled" type="checkbox" class="sr-only peer" />
+                <div class="w-11 h-6 bg-slate-300 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+              </label>
+            </div>
+
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1">
+              <label class="block text-[11px] font-bold text-slate-600">Bulan Dirangkum (opsional)</label>
+              <input v-model="settings.wrapped_date" type="month" class="w-full border rounded-xl p-2 text-xs bg-white" />
+              <span class="text-[10px] text-slate-400 block">Kosongkan = otomatis bulan ini</span>
+            </div>
+
+            <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-1">
+              <label class="block text-[11px] font-bold text-slate-600">Judul Wrapped</label>
+              <input v-model="settings.wrapped_title" type="text" placeholder="SIM-BIM Wrapped" class="w-full border rounded-xl p-2 text-xs bg-white" />
+            </div>
+          </div>
+        </div>
+
         <div class="flex justify-end">
           <button 
             type="submit" 
@@ -1097,5 +1159,12 @@ onMounted(() => {
         </div>
       </form>
     </div>
+
+    <WrappedStoryModal
+      :show="showWrappedPreview"
+      :preview="true"
+      :date="settings.wrapped_date || undefined"
+      @close="showWrappedPreview = false"
+    />
   </div>
 </template>

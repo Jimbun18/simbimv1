@@ -64,6 +64,7 @@ const subTaskLabel = (code?: string | null) => {
     tugas_piket: 'Piket',
     pengembangan_diri: 'Pengembangan Diri',
     tugas_tambahan: 'Tugas Tambahan / Kedinasan',
+    spiritual_amaliah: 'Aspek Spiritual / Amaliah',
     dinas_luar: 'Dinas Luar',
   }
   return code ? (map[code] || code) : ''

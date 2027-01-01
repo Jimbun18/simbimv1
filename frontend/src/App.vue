@@ -6,6 +6,7 @@ import api from './services/api'
 import { showConfirm } from './services/swal'
 import { getStorageUrl } from './utils/storage'
 import NotificationBell from './components/NotificationBell.vue'
+import WrappedStoryModal from './components/common/WrappedStoryModal.vue'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -69,12 +70,46 @@ const loadActivePeriod = async () => {
   }
 }
 
+const wrappedStatus = ref<{ enabled: boolean; date: string; title: string }>({
+  enabled: false,
+  date: '',
+  title: 'SIM-BIM Wrapped',
+})
+const showWrappedModal = ref(false)
+
+const checkWrappedStatus = async () => {
+  try {
+    const res = await api.get('/wrapped/status')
+    if (res.data?.success && res.data.data) {
+      const d = res.data.data
+      wrappedStatus.value = {
+        enabled: !!d.enabled,
+        date: d.date || '',
+        title: d.title || 'SIM-BIM Wrapped',
+      }
+      if (d.enabled && auth.user?.id) {
+        const seenKey = `simbim_wrapped_seen_${auth.user.id}_${d.date}`
+        if (!localStorage.getItem(seenKey)) {
+          localStorage.setItem(seenKey, '1')
+          showWrappedModal.value = true
+        }
+      }
+    }
+  } catch {
+    // Abaikan jika status wrapped gagal dimuat
+  }
+}
+
 watch(
   () => auth.isAuthenticated,
   (isAuth) => {
     if (isAuth) {
       auth.fetchProfile()
       loadActivePeriod()
+      checkWrappedStatus()
+    } else {
+      wrappedStatus.value.enabled = false
+      showWrappedModal.value = false
     }
   }
 )
@@ -85,6 +120,7 @@ onMounted(async () => {
       await Promise.all([
         auth.fetchProfile(),
         loadActivePeriod(),
+        checkWrappedStatus(),
       ])
     } catch (e) {
       // Ignore
@@ -1328,6 +1364,18 @@ const handleLogout = async () => {
               <span>Mode Pengawas (Read-Only)</span>
             </span>
 
+            <!-- Tombol Buka SIM-BIM Wrapped (Hanya muncul saat diaktifkan Admin) -->
+            <button
+              v-if="wrappedStatus.enabled"
+              type="button"
+              @click="showWrappedModal = true"
+              class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-[11px] font-bold shadow-sm transition cursor-pointer"
+              title="Buka SIM-BIM Wrapped"
+            >
+              <span>✨</span>
+              <span class="hidden sm:inline">Wrapped</span>
+            </button>
+
             <!-- Lonceng Notifikasi Sistem -->
             <NotificationBell />
 
@@ -2326,6 +2374,11 @@ const handleLogout = async () => {
         <main class="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl 2xl:max-w-[1600px] w-full mx-auto pb-24 lg:pb-8 print:p-0 print:m-0 print:max-w-none print:w-full">
           <router-view />
         </main>
+        <WrappedStoryModal
+          :show="showWrappedModal"
+          :date="wrappedStatus.date || undefined"
+          @close="showWrappedModal = false"
+        />
 
         <!-- 5. MOBILE BOTTOM NAVIGATION (Visible on Mobile & iPad Portrait < 1024px) -->
         <nav 

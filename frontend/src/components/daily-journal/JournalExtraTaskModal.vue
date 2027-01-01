@@ -98,6 +98,7 @@ const submit = async () => {
             <option value="pengembangan_diri">Pengembangan Diri</option>
             <option value="tupoksi">Tugas Pokok Fungsi</option>
             <option value="tugas_tambahan">Tugas Tambahan / Kedinasan</option>
+            <option value="spiritual_amaliah">Aspek Spiritual / Amaliah</option>
           </select>
         </div>
 

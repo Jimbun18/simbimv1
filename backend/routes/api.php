@@ -97,6 +97,10 @@ Route::prefix('v1')->group(function () {
         // System Settings (Read: all authenticated)
         Route::get('/settings', [SettingController::class, 'index']);
 
+        // SIM-BIM Wrapped (Guru, Tendik, Kepsek, Admin, Pengawas)
+        Route::get('/wrapped/status', [\App\Http\Controllers\Api\WrappedController::class, 'status']);
+        Route::get('/wrapped', [\App\Http\Controllers\Api\WrappedController::class, 'index']);
+
         // Teacher & Staff Attendance (FR-ABS-01 s/d FR-ABS-03, FR-ABS-08, FR-ABS-10)
         Route::prefix('attendance/teachers')->group(function () {
             Route::get('/today', [TeacherAttendanceController::class, 'today']);

@@ -25,7 +25,14 @@
       </span>
     </button>
 
-    <!-- Dropdown Panel Notifikasi -->
+    <!-- Backdrop gelap khusus mobile -->
+    <div
+      v-if="isOpen"
+      @click="isOpen = false"
+      class="fixed inset-0 bg-black/40 backdrop-blur-[1px] z-[60] sm:hidden"
+    ></div>
+
+    <!-- Dropdown Panel Notifikasi (Full overlay di HP, dropdown di Laptop) -->
     <transition
       enter-active-class="transition duration-150 ease-out"
       enter-from-class="transform scale-95 opacity-0"
@@ -36,10 +43,10 @@
     >
       <div
         v-if="isOpen"
-        class="absolute right-0 sm:-right-4 mt-2 w-[320px] sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-50 overflow-hidden text-slate-800"
+        class="fixed inset-x-3 top-16 bottom-6 flex flex-col sm:block sm:inset-auto sm:absolute sm:-right-4 sm:top-auto sm:mt-2 sm:w-[380px] bg-white rounded-2xl shadow-2xl border border-slate-200/90 z-[70] overflow-hidden text-slate-800"
       >
         <!-- Header Panel -->
-        <div class="px-4 py-3 bg-gradient-to-r from-emerald-800 to-teal-800 text-white flex items-center justify-between">
+        <div class="px-4 py-3 bg-gradient-to-r from-emerald-800 to-teal-800 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <h3 class="font-bold text-sm">Notifikasi</h3>
             <span
@@ -49,13 +56,23 @@
               {{ unreadCount }} Baru
             </span>
           </div>
-          <button
-            v-if="unreadCount > 0"
-            @click="markAllAsRead"
-            class="text-[11px] text-emerald-100 hover:text-white underline font-medium cursor-pointer"
-          >
-            Tandai semua dibaca
-          </button>
+          <div class="flex items-center gap-2.5">
+            <button
+              v-if="unreadCount > 0"
+              @click="markAllAsRead"
+              class="text-[11px] text-emerald-100 hover:text-white underline font-medium cursor-pointer"
+            >
+              Tandai semua dibaca
+            </button>
+            <button
+              type="button"
+              @click="isOpen = false"
+              class="sm:hidden w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white text-lg font-bold leading-none cursor-pointer"
+              title="Tutup"
+            >
+              &times;
+            </button>
+          </div>
         </div>
 
         <!-- Banner Aktifkan Push Notification Perangkat -->
@@ -76,7 +93,7 @@
         </div>
 
         <!-- Daftar Notifikasi -->
-        <div class="max-h-[360px] overflow-y-auto divide-y divide-slate-100">
+        <div class="flex-1 sm:flex-none sm:max-h-[360px] overflow-y-auto divide-y divide-slate-100">
           <div v-if="loading && notifications.length === 0" class="py-8 text-center text-slate-400 text-xs">
             <svg class="w-6 h-6 animate-spin mx-auto text-emerald-600 mb-2" fill="none" viewBox="0 0 24 24">
               <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>

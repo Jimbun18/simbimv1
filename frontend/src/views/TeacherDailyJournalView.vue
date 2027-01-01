@@ -126,7 +126,7 @@ const initFormState = (card: any) => {
   if (isMorningCard(card)) {
     if (e?.status === 'tugas_lain') {
       const sub = e?.sub_tipe_tugas
-      morningChoiceByKey[card.entry_key] = ['pengembangan_diri', 'tupoksi', 'tugas_tambahan'].includes(sub)
+      morningChoiceByKey[card.entry_key] = ['pengembangan_diri', 'tupoksi', 'tugas_tambahan', 'spiritual_amaliah'].includes(sub)
         ? sub
         : 'pengembangan_diri'
     } else {
@@ -268,6 +268,7 @@ const onMorningChoiceChange = (card: any) => {
       pengembangan_diri: 'Pengembangan Diri',
       tupoksi: 'Tugas Pokok Lain (Tupoksi)',
       tugas_tambahan: 'Tugas Tambahan / Kedinasan',
+      spiritual_amaliah: 'Aspek Spiritual / Amaliah',
     }
     state.judul_atau_materi = labelMap[choice] || card.base_title || 'Tugas Lain'
   }
@@ -776,6 +777,7 @@ onMounted(() => {
                   <option value="tupoksi">Melakukan Tugas Pokok Lain (Tupoksi)</option>
                   <option value="tugas_tambahan">Tugas Tambahan / Kedinasan</option>
                   <option value="pengembangan_diri">Pengembangan Diri</option>
+                  <option value="spiritual_amaliah">Aspek Spiritual / Amaliah</option>
                 </optgroup>
               </select>
             </div>
@@ -849,6 +851,7 @@ onMounted(() => {
                 <option value="pengembangan_diri">Pengembangan Diri</option>
                 <option value="tupoksi">Tugas Pokok Fungsi</option>
                 <option value="tugas_tambahan">Tugas Tambahan / Kedinasan</option>
+                <option value="spiritual_amaliah">Aspek Spiritual / Amaliah</option>
               </select>
             </div>
 
