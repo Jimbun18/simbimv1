@@ -184,6 +184,12 @@ class NotificationService
                 Log::warning("Gagal menyimpan in-app notification admin ID {$admin->id}: " . $e->getMessage());
             }
 
+            try {
+                WebPushService::sendToUser($admin->id, $title, $message, $targetUrl);
+            } catch (\Throwable $e) {
+                Log::warning("Gagal mengirim web push admin ID {$admin->id}: " . $e->getMessage());
+            }
+
             if ($sendEmail && !empty($admin->email)) {
                 try {
                     $appUrl = config('app.url', 'http://localhost:5173');

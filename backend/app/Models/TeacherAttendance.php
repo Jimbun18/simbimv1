@@ -18,6 +18,16 @@ class TeacherAttendance extends Model
         'tanggal',
         'jam_masuk',
         'jam_keluar',
+        'auto_checkout',
+        'lembur_diajukan',
+        'lembur_jam_mulai',
+        'lembur_jam_selesai',
+        'lembur_durasi_menit',
+        'lembur_alasan',
+        'lembur_status',
+        'lembur_disetujui_oleh',
+        'lembur_disetujui_pada',
+        'lembur_catatan_kepsek',
         'status',
         'lat',
         'lng',
@@ -47,6 +57,10 @@ class TeacherAttendance extends Model
             'lat_keluar' => 'float',
             'lng_keluar' => 'float',
             'is_terlambat' => 'boolean',
+            'auto_checkout' => 'boolean',
+            'lembur_diajukan' => 'boolean',
+            'lembur_durasi_menit' => 'integer',
+            'lembur_disetujui_pada' => 'datetime',
             'jarak_masuk_m' => 'integer',
             'jarak_keluar_m' => 'integer',
             'menit_keterlambatan' => 'integer',
@@ -66,6 +80,11 @@ class TeacherAttendance extends Model
     public function approvedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'disetujui_oleh');
+    }
+
+    public function overtimeApprovedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'lembur_disetujui_oleh');
     }
 
     public function creator(): BelongsTo

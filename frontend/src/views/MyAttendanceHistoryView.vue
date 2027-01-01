@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../services/api'
+import { showSuccess, showError, showWarning } from '../services/swal'
 
 interface SummaryStats {
   total_record: number
@@ -40,6 +41,74 @@ const selectedMonth = ref(String(now.getMonth() + 1))
 const selectedYear = ref(String(now.getFullYear()))
 const selectedStatus = ref('')
 const selectedPhotoModal = ref<{ url: string; title: string; subtitle: string } | null>(null)
+const overtimeModal = ref<{
+  open: boolean
+  attendance: any | null
+  jam_mulai: string
+  jam_selesai: string
+  alasan: string
+  submitting: boolean
+}>({
+  open: false,
+  attendance: null,
+  jam_mulai: '15:00',
+  jam_selesai: '16:30',
+  alasan: '',
+  submitting: false,
+})
+
+const formatMinutesLabel = (mins?: number | null) => {
+  const m = Math.max(0, Number(mins || 0))
+  const h = Math.floor(m / 60)
+  const r = m % 60
+  return h > 0 ? `${h}j ${r}m` : `${r}m`
+}
+
+const openOvertimeModal = (att: any) => {
+  overtimeModal.value = {
+    open: true,
+    attendance: att,
+    jam_mulai: att.lembur_jam_mulai ? String(att.lembur_jam_mulai).slice(0, 5) : '15:00',
+    jam_selesai: att.lembur_jam_selesai ? String(att.lembur_jam_selesai).slice(0, 5) : '16:30',
+    alasan: att.lembur_alasan || '',
+    submitting: false,
+  }
+}
+
+const submitOvertime = async () => {
+  const att = overtimeModal.value.attendance
+  if (!att) return
+  if (!overtimeModal.value.jam_selesai) {
+    showWarning('Jam Selesai Wajib Diisi', 'Silakan tentukan jam selesai lembur.')
+    return
+  }
+  if (!overtimeModal.value.alasan.trim()) {
+    showWarning('Alasan Wajib Diisi', 'Silakan tuliskan alasan atau kegiatan lembur.')
+    return
+  }
+
+  overtimeModal.value.submitting = true
+  try {
+    const res = await api.post(`/attendance/teachers/${att.id}/overtime`, {
+      lembur_jam_mulai: overtimeModal.value.jam_mulai || '15:00',
+      lembur_jam_selesai: overtimeModal.value.jam_selesai,
+      lembur_alasan: overtimeModal.value.alasan.trim(),
+    })
+    overtimeModal.value.open = false
+    showSuccess('Pengajuan Terkirim', res.data?.message || 'Pengajuan lembur berhasil dikirim untuk validasi Kepala Sekolah.')
+    await fetchHistory(pagination.value.current_page)
+  } catch (err: any) {
+    showError('Gagal Mengajukan Lembur', err, 'Terjadi kendala saat mengirim pengajuan lembur.')
+  } finally {
+    overtimeModal.value.submitting = false
+  }
+}
+
+const canRequestOvertime = (att: any) => {
+  const validStatus = ['hadir', 'terlambat', 'dinas'].includes(att?.status)
+  const status = att?.lembur_status || 'none'
+  return validStatus && (status === 'none' || status === 'rejected')
+}
 
 // Daftar Bulan Indonesia
 const months = [
@@ -334,13 +403,14 @@ onMounted(() => {
               <th class="py-3 px-3 text-center">Foto Masuk</th>
               <th class="py-3 px-3 text-center">Foto Pulang</th>
               <th class="py-3 px-4">Keterangan / Catatan</th>
+              <th class="py-3 px-3 text-center">Lembur & Aksi</th>
               <th class="py-3 px-3 text-center">Status Verifikasi</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <!-- Loading -->
             <tr v-if="loading">
-              <td colspan="9" class="py-12 text-center text-slate-400">
+              <td colspan="10" class="py-12 text-center text-slate-400">
                 <div class="flex items-center justify-center gap-2">
                   <div class="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
                   <span>Memuat data riwayat kehadiran...</span>
@@ -350,7 +420,7 @@ onMounted(() => {
 
             <!-- Empty -->
             <tr v-else-if="historyList.length === 0">
-              <td colspan="9" class="py-12 text-center text-slate-400">
+              <td colspan="10" class="py-12 text-center text-slate-400">
                 <div class="flex flex-col items-center justify-center gap-2">
                   <span class="text-3xl">📭</span>
                   <span class="font-bold text-slate-700">Belum Ada Catatan Presensi</span>
@@ -386,6 +456,13 @@ onMounted(() => {
               <td class="py-3.5 px-3 text-center font-mono font-bold text-slate-700 whitespace-nowrap">
                 <span v-if="att.jam_keluar">{{ formatTimeDisplay(att.jam_keluar) }}</span>
                 <span v-else class="text-slate-300">-</span>
+                <span
+                  v-if="att.auto_checkout"
+                  class="block mt-0.5 text-[9px] font-sans font-bold text-slate-500"
+                  title="Otomatis ditutup sistem pukul 15:00"
+                >
+                  Auto 15:00
+                </span>
               </td>
 
               <!-- Status Badge -->
@@ -448,6 +525,46 @@ onMounted(() => {
                 </span>
               </td>
 
+              <!-- Lembur & Aksi -->
+              <td class="py-3.5 px-3 text-center whitespace-nowrap">
+                <div v-if="att.lembur_diajukan" class="space-y-1">
+                  <span
+                    class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase inline-block"
+                    :class="{
+                      'bg-amber-100 text-amber-800 border border-amber-200': att.lembur_status === 'pending',
+                      'bg-emerald-100 text-emerald-800 border border-emerald-200': att.lembur_status === 'approved',
+                      'bg-rose-100 text-rose-800 border border-rose-200': att.lembur_status === 'rejected',
+                    }"
+                  >
+                    {{ att.lembur_status === 'approved' ? 'Disetujui' : att.lembur_status === 'rejected' ? 'Ditolak' : 'Menunggu Validasi' }}
+                  </span>
+                  <div class="text-[10px] font-mono text-orange-700 font-bold">
+                    {{ String(att.lembur_jam_mulai || '15:00').slice(0, 5) }}-{{ String(att.lembur_jam_selesai || '').slice(0, 5) }}
+                    ({{ formatMinutesLabel(att.lembur_durasi_menit) }})
+                  </div>
+                  <div v-if="att.lembur_catatan_kepsek" class="text-[10px] text-indigo-600 italic max-w-[160px] mx-auto whitespace-normal">
+                    "{{ att.lembur_catatan_kepsek }}"
+                  </div>
+                  <button
+                    v-if="att.lembur_status === 'rejected'"
+                    type="button"
+                    @click="openOvertimeModal(att)"
+                    class="px-2 py-0.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-[10px] font-bold cursor-pointer"
+                  >
+                    Ajukan Ulang
+                  </button>
+                </div>
+                <button
+                  v-else-if="canRequestOvertime(att)"
+                  type="button"
+                  @click="openOvertimeModal(att)"
+                  class="px-2.5 py-1 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 text-[10px] font-bold transition cursor-pointer"
+                >
+                  + Ajukan Lembur
+                </button>
+                <span v-else class="text-slate-300">-</span>
+              </td>
+
               <!-- Status Verifikasi -->
               <td class="py-3.5 px-3 text-center whitespace-nowrap">
                 <span
@@ -490,6 +607,78 @@ onMounted(() => {
             class="px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-slate-50 disabled:opacity-40 font-semibold cursor-pointer"
           >
             Selanjutnya
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Pengajuan Lembur -->
+    <div
+      v-if="overtimeModal.open"
+      class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-xs"
+      @click="overtimeModal.open = false"
+    >
+      <div class="max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl space-y-4" @click.stop>
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h4 class="text-base font-black text-slate-900">Ajukan Lembur</h4>
+            <p class="text-xs text-slate-500 mt-0.5">
+              {{ formatDateDisplay(overtimeModal.attendance?.tanggal) }}
+            </p>
+          </div>
+          <button @click="overtimeModal.open = false" class="text-slate-400 hover:text-slate-700 text-2xl font-bold p-1 cursor-pointer">
+            &times;
+          </button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jam Mulai Lembur</label>
+            <input
+              v-model="overtimeModal.jam_mulai"
+              type="time"
+              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-orange-500"
+            />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1">Jam Selesai Lembur</label>
+            <input
+              v-model="overtimeModal.jam_selesai"
+              type="time"
+              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-mono font-bold text-slate-800 bg-slate-50 focus:ring-2 focus:ring-orange-500"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1">Alasan / Kegiatan Lembur</label>
+          <textarea
+            v-model="overtimeModal.alasan"
+            rows="3"
+            placeholder="Contoh: Persiapan akreditasi sekolah / rapat evaluasi semester..."
+            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 bg-slate-50 focus:ring-2 focus:ring-orange-500"
+          ></textarea>
+        </div>
+
+        <p class="text-[11px] text-slate-500 bg-orange-50 border border-orange-100 rounded-xl px-3 py-2">
+          Pengajuan akan dikirim ke <strong>Kepala Sekolah / Admin</strong> untuk divalidasi. Durasi lembur yang disetujui otomatis masuk ke rekap jam kerja.
+        </p>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button
+            type="button"
+            @click="overtimeModal.open = false"
+            class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            :disabled="overtimeModal.submitting"
+            @click="submitOvertime"
+            class="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 disabled:opacity-50 text-white text-xs font-bold shadow-sm cursor-pointer"
+          >
+            {{ overtimeModal.submitting ? 'Mengirim...' : 'Kirim Pengajuan' }}
           </button>
         </div>
       </div>

@@ -4,6 +4,7 @@ import api from '../../services/api'
 import { getPhotoUrl, getInitials } from './types'
 import InfoTooltip from '../common/InfoTooltip.vue'
 import { showSuccess, showError, showConfirm } from '../../services/swal'
+import Swal from 'sweetalert2'
 
 const props = defineProps<{
   selectedDate: string
@@ -256,6 +257,53 @@ const exportTeacherRecapExcel = async () => {
 }
 
 const processingLeaveId = ref<number | null>(null)
+const processingOvertimeId = ref<number | null>(null)
+
+const reviewOvertime = async (log: any, decision: 'approved' | 'rejected') => {
+  if (!log || !log.id) return
+  const ptkName = selectedTeacherLogDetail.value?.nama_lengkap || 'PTK Terkait'
+  const isApprove = decision === 'approved'
+
+  const result = await Swal.fire({
+    title: isApprove ? 'Setujui Pengajuan Lembur?' : 'Tolak Pengajuan Lembur?',
+    html: `<div class="text-xs text-slate-600 text-left space-y-1">
+      <p><b>${ptkName}</b> • ${log.tanggal}</p>
+      <p>Jam: <b>${String(log.lembur_jam_mulai || '15:00').slice(0, 5)} - ${String(log.lembur_jam_selesai || '').slice(0, 5)}</b> (${log.lembur_durasi_label || '0m'})</p>
+      <p>Alasan: ${log.lembur_alasan || '-'}</p>
+    </div>`,
+    input: 'textarea',
+    inputLabel: 'Catatan Kepala Sekolah (opsional)',
+    inputPlaceholder: isApprove ? 'Contoh: Disetujui sesuai kegiatan sekolah.' : 'Contoh: Tidak termasuk jadwal lembur resmi.',
+    showCancelButton: true,
+    confirmButtonText: isApprove ? 'Ya, Setujui' : 'Ya, Tolak',
+    cancelButtonText: 'Batal',
+    confirmButtonColor: isApprove ? '#059669' : '#e11d48',
+    icon: isApprove ? 'question' : 'warning',
+  })
+
+  if (!result.isConfirmed) return
+
+  processingOvertimeId.value = log.id
+  try {
+    const res = await api.post(`/attendance/teachers/${log.id}/overtime/review`, {
+      decision,
+      lembur_catatan_kepsek: result.value?.trim() || null,
+    })
+    showSuccess('Berhasil!', res.data?.message || (isApprove ? 'Pengajuan lembur disetujui.' : 'Pengajuan lembur ditolak.'))
+    emit('notify', isApprove ? `Lembur ${ptkName} disetujui` : `Lembur ${ptkName} ditolak`)
+    const prevId = selectedTeacherLogDetail.value?.ptk_id
+    const prevType = selectedTeacherLogDetail.value?.ptk_type
+    await fetchTeacherRecap()
+    if (prevId && teacherRecapData.value?.ptk_list) {
+      const updated = teacherRecapData.value.ptk_list.find((p: any) => p.ptk_id === prevId && p.ptk_type === prevType)
+      if (updated) selectedTeacherLogDetail.value = updated
+    }
+  } catch (err: any) {
+    showError('Gagal Memproses Lembur', err, 'Terjadi kendala saat memvalidasi pengajuan lembur.')
+  } finally {
+    processingOvertimeId.value = null
+  }
+}
 
 const approveLeave = async (att: any, status: 'disetujui' | 'ditolak') => {
   if (!att || !att.id) return
@@ -850,6 +898,9 @@ defineExpose({
                 <th class="p-3.5 text-center w-16 text-indigo-700 bg-indigo-50/40">Dinas</th>
                 <th class="p-3.5 text-center w-16 text-rose-700 bg-rose-50/40">Alpa</th>
                 <th class="p-3.5 text-center w-24">Total Hadir</th>
+                <th class="p-3.5 text-center w-24 text-teal-700 bg-teal-50/40">Jam Kerja</th>
+                <th class="p-3.5 text-center w-24 text-orange-700 bg-orange-50/40">Lembur</th>
+                <th class="p-3.5 text-center w-24 text-slate-800 bg-slate-100/60">Total Jam</th>
                 <th class="p-3.5 text-center min-w-[140px]">% Kehadiran</th>
                 <th class="p-3.5 text-center w-28">Predikat</th>
                 <th class="p-3.5 text-center w-28">Rincian Log</th>
@@ -857,7 +908,7 @@ defineExpose({
             </thead>
             <tbody class="divide-y divide-slate-100 font-medium">
               <tr v-if="loadingTeacherRecap">
-                <td colspan="12" class="text-center py-12 text-slate-400">
+                <td colspan="15" class="text-center py-12 text-slate-400">
                   <div class="flex flex-col items-center justify-center gap-2">
                     <svg class="animate-spin w-6 h-6 text-emerald-600" viewBox="0 0 24 24" fill="none">
                       <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -868,7 +919,7 @@ defineExpose({
                 </td>
               </tr>
               <tr v-else-if="!teacherRecapData?.ptk_list || teacherRecapData.ptk_list.length === 0">
-                <td colspan="12" class="text-center py-12 text-slate-400">
+                <td colspan="15" class="text-center py-12 text-slate-400">
                   <div class="flex flex-col items-center justify-center gap-1">
                     <span class="text-3xl">📭</span>
                     <span class="font-bold text-slate-600 mt-2">Belum ada data presensi pada rentang waktu ini</span>
@@ -935,6 +986,23 @@ defineExpose({
                 </td>
                 <td class="p-3.5 text-center font-bold text-slate-800">
                   {{ ptk.total_hadir_fisik }} Hari
+                </td>
+                <td class="p-3.5 text-center font-mono font-bold text-teal-800 bg-teal-50/30 whitespace-nowrap">
+                  {{ ptk.total_jam_kerja || '0j 0m' }}
+                </td>
+                <td class="p-3.5 text-center bg-orange-50/30 whitespace-nowrap">
+                  <span class="font-mono font-bold" :class="(ptk.total_menit_lembur || 0) > 0 ? 'text-orange-700' : 'text-slate-400'">
+                    {{ ptk.total_jam_lembur || '0j 0m' }}
+                  </span>
+                  <span
+                    v-if="ptk.lembur_pending_count > 0"
+                    class="block mt-0.5 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-black"
+                  >
+                    {{ ptk.lembur_pending_count }} Pending
+                  </span>
+                </td>
+                <td class="p-3.5 text-center font-mono font-black text-slate-900 bg-slate-50/70 whitespace-nowrap">
+                  {{ ptk.total_jam_keseluruhan || ptk.total_jam_kerja || '0j 0m' }}
                 </td>
                 <td class="p-3.5">
                   <div class="flex flex-col gap-1 items-center">
@@ -1280,7 +1348,7 @@ defineExpose({
       class="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-xs"
       @click="selectedTeacherLogDetail = null"
     >
-      <div class="max-w-2xl w-full bg-white rounded-3xl overflow-hidden p-6 shadow-2xl space-y-5" @click.stop>
+      <div class="max-w-4xl w-full bg-white rounded-3xl overflow-hidden p-6 shadow-2xl space-y-5" @click.stop>
         <div class="flex items-center justify-between pb-4 border-b border-slate-100">
           <div class="flex items-center gap-3">
             <div class="w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0 flex items-center justify-center font-bold text-sm text-slate-500 shadow-2xs">
@@ -1298,7 +1366,7 @@ defineExpose({
           <button @click="selectedTeacherLogDetail = null" class="text-slate-400 hover:text-slate-700 font-bold text-2xl p-1 cursor-pointer">&times;</button>
         </div>
 
-        <div class="grid grid-cols-4 gap-2 text-center text-xs">
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-center text-xs">
           <div class="p-2.5 bg-emerald-50 rounded-xl border border-emerald-100">
             <span class="text-[10px] font-bold text-emerald-600 block">Hadir Tepat Waktu</span>
             <span class="text-base font-black text-emerald-800">{{ selectedTeacherLogDetail.hadir_tepat_waktu }}</span>
@@ -1311,6 +1379,14 @@ defineExpose({
             <span class="text-[10px] font-bold text-sky-600 block">Izin / Sakit</span>
             <span class="text-base font-black text-sky-800">{{ selectedTeacherLogDetail.izin + selectedTeacherLogDetail.sakit }}</span>
           </div>
+          <div class="p-2.5 bg-teal-50 rounded-xl border border-teal-100">
+            <span class="text-[10px] font-bold text-teal-600 block">Jam Reguler</span>
+            <span class="text-sm font-black text-teal-800 font-mono">{{ selectedTeacherLogDetail.total_jam_kerja || '0j 0m' }}</span>
+          </div>
+          <div class="p-2.5 bg-orange-50 rounded-xl border border-orange-100">
+            <span class="text-[10px] font-bold text-orange-600 block">Lembur Disetujui</span>
+            <span class="text-sm font-black text-orange-800 font-mono">{{ selectedTeacherLogDetail.total_jam_lembur || '0j 0m' }}</span>
+          </div>
           <div class="p-2.5 bg-purple-50 rounded-xl border border-purple-100">
             <span class="text-[10px] font-bold text-purple-600 block">% Kehadiran</span>
             <span class="text-base font-black text-purple-800">{{ selectedTeacherLogDetail.persentase_kehadiran }}%</span>
@@ -1319,7 +1395,7 @@ defineExpose({
 
         <div>
           <span class="text-xs font-bold text-slate-700 block mb-2">Riwayat Log Kehadiran pada Periode Terpilih:</span>
-          <div class="max-h-60 overflow-y-auto border border-slate-100 rounded-2xl">
+          <div class="max-h-72 overflow-y-auto border border-slate-100 rounded-2xl">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-[10px] font-bold uppercase text-slate-400 sticky top-0">
                 <tr>
@@ -1327,16 +1403,17 @@ defineExpose({
                   <th class="p-2.5 text-center">Status</th>
                   <th class="p-2.5 text-center">Jam Masuk</th>
                   <th class="p-2.5 text-center">Jam Pulang</th>
-                  <th class="p-2.5 text-center">Jarak GPS</th>
+                  <th class="p-2.5 text-center">Jam Kerja</th>
+                  <th class="p-2.5">Lembur & Validasi</th>
                   <th class="p-2.5">Keterangan</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 <tr v-if="!selectedTeacherLogDetail.logs || selectedTeacherLogDetail.logs.length === 0">
-                  <td colspan="6" class="p-6 text-center text-slate-400">Belum ada catatan presensi dalam rentang waktu ini.</td>
+                  <td colspan="7" class="p-6 text-center text-slate-400">Belum ada catatan presensi dalam rentang waktu ini.</td>
                 </tr>
                 <tr v-for="log in selectedTeacherLogDetail.logs" :key="`log-${log.id}`" class="hover:bg-slate-50">
-                  <td class="p-2.5 text-center font-bold text-slate-700">{{ log.tanggal }}</td>
+                  <td class="p-2.5 text-center font-bold text-slate-700 whitespace-nowrap">{{ log.tanggal }}</td>
                   <td class="p-2.5 text-center">
                     <span
                       class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase"
@@ -1355,12 +1432,59 @@ defineExpose({
                       </span>
                     </span>
                   </td>
-                  <td class="p-2.5 text-center font-mono text-slate-600">{{ log.jam_masuk || '-' }}</td>
-                  <td class="p-2.5 text-center font-mono text-slate-600">{{ log.jam_keluar || '-' }}</td>
-                  <td class="p-2.5 text-center font-mono text-xs">
-                    <span v-if="log.jarak_masuk_m !== null" :class="log.jarak_masuk_m <= 100 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'">
-                      {{ log.jarak_masuk_m }} m
+                  <td class="p-2.5 text-center font-mono text-slate-600 whitespace-nowrap">{{ log.jam_masuk || '-' }}</td>
+                  <td class="p-2.5 text-center font-mono text-slate-600 whitespace-nowrap">
+                    <span>{{ log.jam_keluar || '-' }}</span>
+                    <span
+                      v-if="log.auto_checkout"
+                      class="block mt-0.5 px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 text-[9px] font-sans font-bold"
+                      title="Otomatis ditutup sistem pukul 15:00"
+                    >
+                      Auto 15:00
                     </span>
+                  </td>
+                  <td class="p-2.5 text-center font-mono font-bold text-teal-700 whitespace-nowrap">
+                    {{ log.jam_kerja_label || '0j 0m' }}
+                  </td>
+                  <td class="p-2.5 min-w-[190px]">
+                    <div v-if="log.lembur_diajukan" class="space-y-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="font-mono font-bold text-orange-700 text-[11px]">
+                          {{ String(log.lembur_jam_mulai || '15:00').slice(0, 5) }}-{{ String(log.lembur_jam_selesai || '').slice(0, 5) }}
+                          ({{ log.lembur_durasi_label }})
+                        </span>
+                        <span
+                          class="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase"
+                          :class="{
+                            'bg-amber-100 text-amber-800': log.lembur_status === 'pending',
+                            'bg-emerald-100 text-emerald-800': log.lembur_status === 'approved',
+                            'bg-rose-100 text-rose-800': log.lembur_status === 'rejected',
+                          }"
+                        >
+                          {{ log.lembur_status === 'approved' ? 'Disetujui' : log.lembur_status === 'rejected' ? 'Ditolak' : 'Menunggu' }}
+                        </span>
+                      </div>
+                      <p v-if="log.lembur_alasan" class="text-[10px] text-slate-500 line-clamp-2">{{ log.lembur_alasan }}</p>
+                      <p v-if="log.lembur_catatan_kepsek" class="text-[10px] text-indigo-600 italic">Kepsek: {{ log.lembur_catatan_kepsek }}</p>
+                      <div v-if="log.lembur_status === 'pending'" class="flex items-center gap-1 pt-0.5">
+                        <button
+                          type="button"
+                          :disabled="processingOvertimeId === log.id"
+                          @click="reviewOvertime(log, 'approved')"
+                          class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold disabled:opacity-50 cursor-pointer"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          :disabled="processingOvertimeId === log.id"
+                          @click="reviewOvertime(log, 'rejected')"
+                          class="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-bold disabled:opacity-50 cursor-pointer"
+                        >
+                          Tolak
+                        </button>
+                      </div>
+                    </div>
                     <span v-else class="text-slate-300">-</span>
                   </td>
                   <td class="p-2.5 text-slate-500 max-w-xs truncate">{{ log.keterangan || '-' }}</td>

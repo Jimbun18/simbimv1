@@ -114,4 +114,82 @@ class TeacherAttendanceService
 
         return $totalCreated;
     }
+
+    /**
+     * Auto-tutup absen pulang di jam 15:00:00 bagi guru/tendik yang sudah presensi masuk
+     * namun tidak melakukan presensi pulang pada hari lalu atau hari ini setelah jam 15:00.
+     */
+    public static function syncAutoCheckout(string $startDate, string $endDate): int
+    {
+        $now = now();
+        $today = $now->toDateString();
+        $isPastThreePm = $now->format('H:i:s') >= '15:00:00';
+
+        $cutoffDate = $isPastThreePm ? $today : $now->copy()->subDay()->toDateString();
+        $effectiveEnd = $endDate < $cutoffDate ? $endDate : $cutoffDate;
+
+        if ($startDate > $effectiveEnd) {
+            return 0;
+        }
+
+        $records = TeacherAttendance::whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $effectiveEnd)
+            ->whereIn('status', ['hadir', 'terlambat', 'dinas'])
+            ->whereNotNull('jam_masuk')
+            ->whereNull('jam_keluar')
+            ->get();
+
+        $updated = 0;
+        foreach ($records as $rec) {
+            $ket = trim((string) ($rec->keterangan ?? ''));
+            $note = str_contains($ket, 'Auto Checkout')
+                ? $ket
+                : trim(($ket ? "{$ket} | " : '') . 'Auto Checkout 15:00');
+            $rec->update([
+                'jam_keluar' => '15:00:00',
+                'auto_checkout' => true,
+                'keterangan' => $note,
+            ]);
+            $updated++;
+        }
+
+        return $updated;
+    }
+
+    /**
+     * Hitung menit kerja reguler (jam_masuk -> min(jam_keluar, 15:00:00)).
+     */
+    public static function computeRegularWorkMinutes(?string $jamMasuk, ?string $jamKeluar, string $status): int
+    {
+        if (!in_array($status, ['hadir', 'terlambat', 'dinas'], true) || empty($jamMasuk)) {
+            return 0;
+        }
+        $start = self::timeToSeconds($jamMasuk);
+        $capEnd = 15 * 3600; // 15:00:00
+        $end = !empty($jamKeluar) ? min(self::timeToSeconds($jamKeluar), $capEnd) : $capEnd;
+
+        if ($end <= $start) {
+            return 0;
+        }
+
+        return (int) floor(($end - $start) / 60);
+    }
+
+    public static function formatMinutes(int $minutes): string
+    {
+        if ($minutes <= 0) {
+            return '0j 0m';
+        }
+        $h = intdiv($minutes, 60);
+        $m = $minutes % 60;
+        return "{$h}j {$m}m";
+    }
+
+    public static function timeToSeconds(string $time): int
+    {
+        $parts = explode(':', trim($time));
+        return ((int) ($parts[0] ?? 0) * 3600)
+            + ((int) ($parts[1] ?? 0) * 60)
+            + ((int) ($parts[2] ?? 0));
+    }
 }

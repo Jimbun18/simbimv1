@@ -431,7 +431,7 @@ class TeacherAttendanceController extends Controller
             title: "Pengajuan {$validated['status']}: {$pemohonName}",
             message: "Ustadz/ah {$pemohonName} mengajukan permohonan {$validated['status']} dari {$validated['tanggal_mulai']} s.d {$validated['tanggal_selesai']}.",
             type: 'warning',
-            targetUrl: '/attendance-management'
+            targetUrl: '/attendance-management?tab=teachers'
         );
 
         return response()->json([
@@ -1095,6 +1095,20 @@ class TeacherAttendanceController extends Controller
         $totalTidakHadir = $izin + $sakit + $alpa;
         $totalRecorded = $recs->count();
 
+        // Hitung total jam kerja reguler (jam_masuk s/d maks 15:00) & lembur yang disetujui Kepsek
+        $totalMenitKerja = 0;
+        $totalMenitLembur = 0;
+        $lemburPendingCount = 0;
+        foreach ($recs as $r) {
+            $totalMenitKerja += TeacherAttendanceService::computeRegularWorkMinutes($r->jam_masuk, $r->jam_keluar, $r->status);
+            if ($r->lembur_status === 'approved') {
+                $totalMenitLembur += (int) $r->lembur_durasi_menit;
+            } elseif ($r->lembur_status === 'pending') {
+                $lemburPendingCount++;
+            }
+        }
+        $totalMenitKeseluruhan = $totalMenitKerja + $totalMenitLembur;
+
         // Hitung persentase mulai dari 100% berdasarkan hari kerja efektif yang sudah berjalan.
         // Setiap ketidakhadiran (izin/sakit/alpa) akan mengurangi persentase dari 100%.
         if ($workDays <= 0) {
@@ -1143,22 +1157,43 @@ class TeacherAttendanceController extends Controller
             'alpa' => $alpa,
             'total_hadir_fisik' => $totalHadirFisik,
             'total_recorded' => $totalRecorded,
+            'total_menit_kerja' => $totalMenitKerja,
+            'total_jam_kerja' => TeacherAttendanceService::formatMinutes($totalMenitKerja),
+            'total_menit_lembur' => $totalMenitLembur,
+            'total_jam_lembur' => TeacherAttendanceService::formatMinutes($totalMenitLembur),
+            'total_menit_keseluruhan' => $totalMenitKeseluruhan,
+            'total_jam_keseluruhan' => TeacherAttendanceService::formatMinutes($totalMenitKeseluruhan),
+            'lembur_pending_count' => $lemburPendingCount,
             'persentase_kehadiran' => $persentase,
             'rata_rata_jam_masuk' => $rataRataJamMasuk,
             'avg_jam_masuk_detik' => $avgJamMasukDetik,
             'predikat' => $predikat,
-            'logs' => $recs->map(fn($r) => [
-                'id' => $r->id,
-                'tanggal' => $r->tanggal->toDateString(),
-                'jam_masuk' => $r->jam_masuk,
-                'jam_keluar' => $r->jam_keluar,
-                'status' => $r->status,
-                'is_terlambat' => (bool) $r->is_terlambat,
-                'menit_keterlambatan' => (int) $r->menit_keterlambatan,
-                'jarak_masuk_m' => $r->jarak_masuk_m,
-                'foto_masuk' => $r->foto_masuk,
-                'keterangan' => $r->keterangan,
-            ])->values(),
+            'logs' => $recs->map(function ($r) {
+                $menitKerja = TeacherAttendanceService::computeRegularWorkMinutes($r->jam_masuk, $r->jam_keluar, $r->status);
+                return [
+                    'id' => $r->id,
+                    'tanggal' => $r->tanggal->toDateString(),
+                    'jam_masuk' => $r->jam_masuk,
+                    'jam_keluar' => $r->jam_keluar,
+                    'auto_checkout' => (bool) $r->auto_checkout,
+                    'menit_kerja' => $menitKerja,
+                    'jam_kerja_label' => TeacherAttendanceService::formatMinutes($menitKerja),
+                    'lembur_diajukan' => (bool) $r->lembur_diajukan,
+                    'lembur_jam_mulai' => $r->lembur_jam_mulai,
+                    'lembur_jam_selesai' => $r->lembur_jam_selesai,
+                    'lembur_durasi_menit' => (int) $r->lembur_durasi_menit,
+                    'lembur_durasi_label' => TeacherAttendanceService::formatMinutes((int) $r->lembur_durasi_menit),
+                    'lembur_alasan' => $r->lembur_alasan,
+                    'lembur_status' => $r->lembur_status ?? 'none',
+                    'lembur_catatan_kepsek' => $r->lembur_catatan_kepsek,
+                    'status' => $r->status,
+                    'is_terlambat' => (bool) $r->is_terlambat,
+                    'menit_keterlambatan' => (int) $r->menit_keterlambatan,
+                    'jarak_masuk_m' => $r->jarak_masuk_m,
+                    'foto_masuk' => $r->foto_masuk,
+                    'keterangan' => $r->keterangan,
+                ];
+            })->values(),
         ];
     }
 
@@ -1175,6 +1210,7 @@ class TeacherAttendanceController extends Controller
             : 0;
 
         TeacherAttendanceService::syncAutoAlphaRange($startDate, $effectiveEndDate);
+        TeacherAttendanceService::syncAutoCheckout($startDate, $effectiveEndDate);
 
         $teachersQuery = \App\Models\Teacher::select('id', 'nip', 'nik', 'nama_lengkap', 'jenis_ptk', 'foto_path');
         $staffsQuery = \App\Models\Staff::select('id', 'nik', 'nama_lengkap', 'jabatan', 'foto_path');
@@ -1278,5 +1314,139 @@ class TeacherAttendanceController extends Controller
             'ptk_list' => $ptkList->values(),
             'ranking_list' => $rankingList->values(),
         ];
+    }
+
+    /**
+     * Pengajuan lembur oleh Guru / Tendik pada baris presensi tertentu.
+     */
+    public function requestOvertime(Request $request, int $id): JsonResponse
+    {
+        $attendance = TeacherAttendance::with(['teacher:id,user_id,nama_lengkap', 'staff:id,user_id,nama_lengkap'])->findOrFail($id);
+        $user = $request->user();
+
+        $isOwner = ($attendance->teacher_id && $user->teacher && $attendance->teacher_id === $user->teacher->id)
+            || ($attendance->staff_id && $user->staff && $attendance->staff_id === $user->staff->id);
+
+        if (!$user->isAdmin() && !$isOwner) {
+            return response()->json(['success' => false, 'message' => 'Anda tidak memiliki akses untuk mengajukan lembur pada presensi ini.'], 403);
+        }
+
+        if (!in_array($attendance->status, ['hadir', 'terlambat', 'dinas'], true)) {
+            return response()->json(['success' => false, 'message' => 'Lembur hanya dapat diajukan pada hari dengan status hadir / terlambat / dinas.'], 422);
+        }
+
+        $validated = $request->validate([
+            'lembur_jam_mulai' => ['nullable', 'date_format:H:i,H:i:s'],
+            'lembur_jam_selesai' => ['required', 'date_format:H:i,H:i:s'],
+            'lembur_alasan' => ['required', 'string', 'max:500'],
+        ]);
+
+        $mulai = $validated['lembur_jam_mulai'] ?? '15:00';
+        if (strlen($mulai) === 5) $mulai .= ':00';
+        $selesai = $validated['lembur_jam_selesai'];
+        if (strlen($selesai) === 5) $selesai .= ':00';
+
+        $durasiMenit = (int) floor((TeacherAttendanceService::timeToSeconds($selesai) - TeacherAttendanceService::timeToSeconds($mulai)) / 60);
+        if ($durasiMenit <= 0) {
+            return response()->json(['success' => false, 'message' => 'Jam selesai lembur harus lebih akhir dari jam mulai lembur.'], 422);
+        }
+
+        $attendance->update([
+            'lembur_diajukan' => true,
+            'lembur_jam_mulai' => $mulai,
+            'lembur_jam_selesai' => $selesai,
+            'lembur_durasi_menit' => $durasiMenit,
+            'lembur_alasan' => $validated['lembur_alasan'],
+            'lembur_status' => 'pending',
+            'lembur_disetujui_oleh' => null,
+            'lembur_disetujui_pada' => null,
+            'lembur_catatan_kepsek' => null,
+        ]);
+
+        $nama = $attendance->teacher?->nama_lengkap ?? $attendance->staff?->nama_lengkap ?? $user->nama;
+        $tglStr = $attendance->tanggal->toDateString();
+        $durasiLabel = TeacherAttendanceService::formatMinutes($durasiMenit);
+        $recipients = \App\Models\User::whereIn('role_id', [1, 2])->where('status', 'aktif')->get(['id']);
+        foreach ($recipients as $rec) {
+            if ($rec->id === $user->id) continue;
+            \App\Models\InAppNotification::send(
+                userId: $rec->id,
+                judul: "Pengajuan Lembur: {$nama}",
+                isi: "{$nama} mengajukan lembur pada {$tglStr} ({$durasiLabel}): {$validated['lembur_alasan']}",
+                tipe: 'lembur',
+                targetUrl: '/attendance-management?tab=teachers'
+            );
+            \App\Services\WebPushService::sendToUser(
+                $rec->id,
+                "Pengajuan Lembur: {$nama}",
+                "{$nama} mengajukan lembur pada {$tglStr} ({$durasiLabel}): {$validated['lembur_alasan']}",
+                '/attendance-management?tab=teachers'
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Pengajuan lembur ({$durasiLabel}) berhasil dikirim untuk validasi Kepala Sekolah.",
+            'data' => $attendance->fresh(),
+        ]);
+    }
+
+    /**
+     * Validasi pengajuan lembur oleh Kepala Sekolah / Admin (Setujui / Tolak).
+     */
+    public function reviewOvertime(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user();
+        if (!$user->isAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Hanya Kepala Sekolah / Admin yang dapat memvalidasi lembur.'], 403);
+        }
+
+        $validated = $request->validate([
+            'decision' => ['required', 'in:approved,rejected'],
+            'lembur_catatan_kepsek' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $attendance = TeacherAttendance::with(['teacher:id,user_id,nama_lengkap', 'staff:id,user_id,nama_lengkap'])->findOrFail($id);
+        if (!$attendance->lembur_diajukan) {
+            return response()->json(['success' => false, 'message' => 'Tidak ada pengajuan lembur pada data presensi ini.'], 422);
+        }
+
+        $attendance->update([
+            'lembur_status' => $validated['decision'],
+            'lembur_disetujui_oleh' => $user->id,
+            'lembur_disetujui_pada' => now(),
+            'lembur_catatan_kepsek' => $validated['lembur_catatan_kepsek'] ?? null,
+        ]);
+
+        $targetUserId = $attendance->teacher?->user_id ?? $attendance->staff?->user_id;
+        if ($targetUserId) {
+            $tglStr = $attendance->tanggal->toDateString();
+            $isApproved = $validated['decision'] === 'approved';
+            \App\Models\InAppNotification::send(
+                userId: $targetUserId,
+                judul: $isApproved ? "Lembur Disetujui ({$tglStr})" : "Lembur Ditolak ({$tglStr})",
+                isi: $validated['lembur_catatan_kepsek'] ?: ($isApproved
+                    ? 'Pengajuan lembur Anda telah disetujui dan masuk ke rekap jam kerja.'
+                    : 'Pengajuan lembur Anda belum dapat disetujui.'),
+                tipe: 'lembur',
+                targetUrl: '/my-attendance-history'
+            );
+            \App\Services\WebPushService::sendToUser(
+                $targetUserId,
+                $isApproved ? "Lembur Disetujui ({$tglStr})" : "Lembur Ditolak ({$tglStr})",
+                $validated['lembur_catatan_kepsek'] ?: ($isApproved
+                    ? 'Pengajuan lembur Anda telah disetujui dan masuk ke rekap jam kerja.'
+                    : 'Pengajuan lembur Anda belum dapat disetujui.'),
+                '/my-attendance-history'
+            );
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $validated['decision'] === 'approved'
+                ? 'Pengajuan lembur disetujui & ditambahkan ke rekap jam kerja.'
+                : 'Pengajuan lembur ditolak.',
+            'data' => $attendance->fresh(),
+        ]);
     }
 }

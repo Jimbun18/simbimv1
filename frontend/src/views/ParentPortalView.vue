@@ -146,7 +146,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import api from '../services/api';
 
@@ -169,6 +170,18 @@ import type {
 } from '../components/parent-portal/types';
 
 const auth = useAuthStore();
+const route = useRoute();
+const VALID_PARENT_TABS: ParentPortalTab[] = ['progress', 'attendance', 'activities', 'finance', 'announcements', 'rapor'];
+
+const applyQueryTab = () => {
+  const qTab = String(route.query.tab || '') as ParentPortalTab;
+  if (qTab && VALID_PARENT_TABS.includes(qTab)) {
+    activeTab.value = qTab;
+    if (qTab === 'rapor') {
+      fetchChildReportCards();
+    }
+  }
+};
 const children = ref<Child[]>([]);
 const selectedChildId = ref<number | null>(null);
 const summary = ref<ChildSummary | null>(null);
@@ -275,7 +288,12 @@ const selectChild = async (id: number) => {
   }
 };
 
+watch(() => route.query.tab, () => {
+  applyQueryTab();
+});
+
 onMounted(() => {
+  applyQueryTab();
   fetchChildren();
 });
 </script>

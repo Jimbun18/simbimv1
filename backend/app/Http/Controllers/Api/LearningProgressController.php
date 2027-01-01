@@ -157,7 +157,7 @@ class LearningProgressController extends Controller
                     judul: "Progres Belajar Baru: {$student->nama_lengkap}",
                     isi: "Catatan capaian [{$progress->kategori}]: {$progress->capaian}.",
                     tipe: 'progres',
-                    targetUrl: "/parent/children/{$student->id}/progress"
+                    targetUrl: "/portal-wali?tab=progress"
                 );
             }
         }

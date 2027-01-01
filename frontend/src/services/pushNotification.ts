@@ -4,6 +4,100 @@ import api from './api'
 
 const CHECKIN_NOTIF_ID = 1001
 const CHECKOUT_NOTIF_ID = 1002
+const SEEN_INAPP_KEY = 'simbim_seen_native_notif_ids'
+let nativeActionListenerRegistered = false
+
+/**
+ * Mendaftarkan listener klik notifikasi Android (Capacitor) sekali saja secara global
+ * agar mengetuk notifikasi langsung mengarahkan pengguna ke halaman tujuan (extra.url).
+ */
+export async function registerCapacitorNotificationClickListener(
+  navigate: (url: string) => void
+): Promise<void> {
+  if (!Capacitor.isNativePlatform() || nativeActionListenerRegistered) return
+  nativeActionListenerRegistered = true
+
+  try {
+    await LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+      const targetUrl = event.notification?.extra?.url as string | undefined
+      if (!targetUrl) return
+      if (targetUrl.startsWith('http')) {
+        window.open(targetUrl, '_blank')
+      } else {
+        navigate(targetUrl)
+      }
+    })
+  } catch (err) {
+    nativeActionListenerRegistered = false
+    console.warn('Gagal mendaftarkan listener klik notifikasi Android:', err)
+  }
+}
+
+/**
+ * Memunculkan notifikasi native Android (system tray) untuk setiap notifikasi
+ * In-App baru yang belum dibaca sehingga APK selaras dengan notifikasi Web.
+ */
+export async function pushNewInAppNotificationsToNative(
+  items: Array<{
+    id: number
+    judul: string
+    isi: string
+    target_url?: string | null
+    dibaca: boolean
+  }>
+): Promise<void> {
+  if (!Capacitor.isNativePlatform() || !items || items.length === 0) return
+
+  let seenIds: number[] = []
+  let isFirstRun = false
+  try {
+    const raw = localStorage.getItem(SEEN_INAPP_KEY)
+    if (raw === null) {
+      isFirstRun = true
+    } else {
+      seenIds = JSON.parse(raw)
+      if (!Array.isArray(seenIds)) seenIds = []
+    }
+  } catch {
+    seenIds = []
+  }
+
+  const seenSet = new Set(seenIds)
+
+  // Saat pertama kali terpasang/login, tandai notif lama agar tidak membanjiri tray Android
+  if (isFirstRun) {
+    const allIds = items.map((i) => i.id).slice(-200)
+    localStorage.setItem(SEEN_INAPP_KEY, JSON.stringify(allIds))
+    return
+  }
+
+  const freshUnread = items.filter((item) => !item.dibaca && !seenSet.has(item.id))
+  if (freshUnread.length === 0) return
+
+  // Simpan ID yang sudah diproses (maks 200 ID terakhir)
+  const merged = Array.from(new Set([...seenIds, ...freshUnread.map((i) => i.id)])).slice(-200)
+  localStorage.setItem(SEEN_INAPP_KEY, JSON.stringify(merged))
+
+  try {
+    const perm = await LocalNotifications.checkPermissions()
+    if (perm.display !== 'granted') return
+
+    await LocalNotifications.schedule({
+      notifications: freshUnread.slice(0, 5).map((item, idx) => ({
+        id: 20000 + (item.id % 100000),
+        title: item.judul,
+        body: item.isi,
+        schedule: { at: new Date(Date.now() + 500 + idx * 300) },
+        extra: {
+          url: item.target_url || '/dashboard',
+          inAppId: item.id,
+        },
+      })),
+    })
+  } catch (err) {
+    console.warn('Gagal menjadwalkan notifikasi native dari In-App:', err)
+  }
+}
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4)

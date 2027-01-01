@@ -967,6 +967,12 @@ class TeacherDailyJournalController extends Controller
                 tipe: 'jurnal',
                 targetUrl: "/rekap-jurnal-guru?teacher_id={$journal->teacher_id}&journal_id={$journal->id}"
             );
+            \App\Services\WebPushService::sendToUser(
+                $recipient->id,
+                "Jurnal Harian Diajukan: {$teacherName}",
+                "{$teacherName} telah mengajukan jurnal harian tanggal {$tanggalStr}.",
+                "/rekap-jurnal-guru?teacher_id={$journal->teacher_id}&journal_id={$journal->id}"
+            );
         }
 
         return response()->json([

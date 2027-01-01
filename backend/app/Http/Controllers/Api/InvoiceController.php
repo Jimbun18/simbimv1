@@ -241,7 +241,7 @@ class InvoiceController extends Controller
                             judul: "Tagihan Baru: {$feeType->nama}",
                             isi: "Tagihan {$feeType->nama} periode {$validated['periode']} untuk {$student->nama_lengkap} sebesar Rp " . number_format($nominal, 0, ',', '.') . " telah diterbitkan.",
                             tipe: 'tagihan',
-                            targetUrl: "/parent/children/{$student->id}/invoices"
+                            targetUrl: "/portal-wali?tab=finance"
                         );
                     }
                 }

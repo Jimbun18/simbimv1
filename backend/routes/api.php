@@ -103,6 +103,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/check-in', [TeacherAttendanceController::class, 'checkIn']);
             Route::post('/check-out', [TeacherAttendanceController::class, 'checkOut']);
             Route::post('/leave', [TeacherAttendanceController::class, 'leave']);
+            Route::post('/{id}/overtime', [TeacherAttendanceController::class, 'requestOvertime']);
             Route::get('/recap/export', [TeacherAttendanceController::class, 'exportRecap']);
             Route::get('/recap', [TeacherAttendanceController::class, 'recap']);
             Route::get('/', [TeacherAttendanceController::class, 'index']);
@@ -364,6 +365,7 @@ Route::prefix('v1')->group(function () {
 
             // Attendance Approvals & Correction (FR-ABS-09, FR-ABS-10)
             Route::post('/attendance/teachers/{id}/approve-leave', [TeacherAttendanceController::class, 'approveLeave']);
+            Route::post('/attendance/teachers/{id}/overtime/review', [TeacherAttendanceController::class, 'reviewOvertime']);
             Route::put('/attendance/teachers/{id}/correct', [TeacherAttendanceController::class, 'correct']);
             Route::post('/attendance/teachers/admin-backup', [TeacherAttendanceController::class, 'adminBackup']);
             Route::get('/attendance/teachers/schedule-settings', [TeacherAttendanceController::class, 'getScheduleSettings']);

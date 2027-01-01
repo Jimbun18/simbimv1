@@ -142,7 +142,7 @@ class DailyActivityController extends Controller
                         judul: "Kegiatan Baru: {$activity->judul}",
                         isi: "Ustadz/Ustadzah telah membagikan kegiatan harian untuk kelas {$schoolClass->nama}.",
                         tipe: 'kegiatan',
-                        targetUrl: "/parent/children/{$student->id}/activities"
+                        targetUrl: "/portal-wali?tab=activities"
                     );
                 }
             }

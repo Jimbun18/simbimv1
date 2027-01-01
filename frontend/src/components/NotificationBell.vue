@@ -178,13 +178,15 @@ import {
   getNotificationPermissionState,
   subscribeWebPush,
   syncCapacitorLocalReminders,
+  registerCapacitorNotificationClickListener,
+  pushNewInAppNotificationsToNative,
 } from '../services/pushNotification'
 
 interface NotificationItem {
   id: number
   judul: string
   isi: string
-  tipe: 'info' | 'success' | 'warning' | 'danger'
+  tipe: string
   target_url?: string | null
   dibaca: boolean
   created_at: string
@@ -228,6 +230,8 @@ const fetchNotifications = async () => {
     if (res.data?.success) {
       notifications.value = res.data.data || []
       unreadCount.value = res.data.unread_count || 0
+      // Selaraskan notifikasi web baru ke system tray Android (Capacitor)
+      pushNewInAppNotificationsToNative(notifications.value).catch(() => {})
     }
   } catch (err) {
     // Abaikan jika token/sesi belum siap
@@ -278,6 +282,15 @@ const getTypeBadgeClass = (tipe: string) => {
       return 'bg-amber-500'
     case 'danger':
       return 'bg-rose-600'
+    case 'jurnal':
+      return 'bg-teal-600'
+    case 'lembur':
+      return 'bg-orange-500'
+    case 'kegiatan':
+    case 'progres':
+      return 'bg-indigo-600'
+    case 'tagihan':
+      return 'bg-rose-500'
     default:
       return 'bg-sky-600'
   }
@@ -305,12 +318,13 @@ const handleClickOutside = (e: MouseEvent) => {
 }
 
 onMounted(() => {
-  fetchNotifications()
-  if (pushPermission.value === 'granted') {
-    subscribeWebPush().catch(() => {})
-  } else if (pushPermission.value === 'native') {
+  if (pushPermission.value === 'native') {
+    registerCapacitorNotificationClickListener((url) => router.push(url)).catch(() => {})
     syncCapacitorLocalReminders().catch(() => {})
+  } else if (pushPermission.value === 'granted') {
+    subscribeWebPush().catch(() => {})
   }
+  fetchNotifications()
   document.addEventListener('click', handleClickOutside)
   // Polling data notifikasi setiap 45 detik
   pollTimer = window.setInterval(fetchNotifications, 45000)

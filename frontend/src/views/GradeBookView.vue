@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 import api from '../services/api';
 import { useAuthStore } from '../stores/auth';
 import { showConfirm } from '../services/swal';
@@ -8,6 +9,7 @@ import GradeBookRanking from '../components/report-card/GradeBookRanking.vue';
 import { generateCapaianKompetensi } from '../data/capaianKompetensiTemplates';
 
 const auth = useAuthStore();
+const route = useRoute();
 
 // 18 Mata Pelajaran Resmi Kurikulum Merdeka SDI Bina Insan Mandiri
 const FALLBACK_SUBJECTS = [
@@ -223,8 +225,21 @@ const fetchMasterData = async () => {
       }
     }
 
-    // Default mata pelajaran kosong (belum dipilih)
-    selectedSubjectName.value = '';
+    // Baca query param dari notifikasi (misal: /buku-nilai?class_id=1&semester=Genap&subject=Matematika)
+    const qClassId = route.query.class_id;
+    if (qClassId && classes.value.some((c: any) => String(c.id) === String(qClassId))) {
+      selectedClassId.value = classes.value.find((c: any) => String(c.id) === String(qClassId)).id;
+    }
+    const qSemester = String(route.query.semester || '').toLowerCase();
+    if (qSemester === 'genap') {
+      selectedSemester.value = 'Genap';
+    } else if (qSemester === 'gasal' || qSemester === 'ganjil') {
+      selectedSemester.value = 'Gasal';
+    }
+
+    // Default mata pelajaran kosong (atau mengikuti query subject dari notifikasi)
+    const qSubject = typeof route.query.subject === 'string' ? route.query.subject.trim() : '';
+    selectedSubjectName.value = qSubject || '';
 
     await loadGradeBook();
   } catch (err: any) {
