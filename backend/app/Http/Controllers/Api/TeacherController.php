@@ -172,6 +172,16 @@ class TeacherController extends Controller
 
             // Optionally create user account for teacher
             if (!empty($validated['create_user_account'])) {
+                if (!empty($validated['email'])) {
+                    $existingUser = User::withTrashed()->where('email', $validated['email'])->first();
+                    if ($existingUser) {
+                        abort(response()->json([
+                            'success' => false,
+                            'message' => "Alamat email {$validated['email']} sudah terdaftar pada akun pengguna \"{$existingUser->nama}\" (@{$existingUser->username}). Silakan gunakan email lain atau kelola akun lama di menu Pengguna.",
+                        ], 422));
+                    }
+                }
+
                 $roleGuru = Role::where('nama', Role::GURU)->firstOrFail();
                 $baseUsername = $validated['nip'] ?? $validated['nik'] ?? explode(' ', trim($validated['nama_lengkap']))[0] ?? 'guru';
                 $username = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $baseUsername));
