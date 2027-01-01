@@ -119,6 +119,9 @@ class SchoolCalendarController extends Controller
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'tipe' => ['required', 'string', 'in:libur_nasional,libur_sekolah,libur_semester,kbm_khusus,kegiatan_sekolah'],
             'is_libur' => ['boolean'],
+            'mode_jurnal' => ['nullable', 'string', 'in:normal,ganti_semua,sebagian'],
+            'jam_mulai_khusus' => ['nullable', 'string', 'max:8'],
+            'jam_selesai_khusus' => ['nullable', 'string', 'max:8'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'warna' => ['nullable', 'string', 'max:30'],
             'academic_year_id' => ['nullable', 'exists:academic_years,id'],
@@ -127,6 +130,7 @@ class SchoolCalendarController extends Controller
 
         $validated['tanggal_selesai'] = $validated['tanggal_selesai'] ?? $validated['tanggal_mulai'];
         $validated['is_libur'] = $request->boolean('is_libur', in_array($validated['tipe'], ['libur_nasional', 'libur_sekolah', 'libur_semester']));
+        $validated['mode_jurnal'] = $validated['is_libur'] ? 'normal' : ($validated['mode_jurnal'] ?? 'normal');
 
         // Warna default berdasarkan tipe jika tidak diisi
         if (empty($validated['warna'])) {
@@ -185,6 +189,9 @@ class SchoolCalendarController extends Controller
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'tipe' => ['required', 'string', 'in:libur_nasional,libur_sekolah,libur_semester,kbm_khusus,kegiatan_sekolah'],
             'is_libur' => ['boolean'],
+            'mode_jurnal' => ['nullable', 'string', 'in:normal,ganti_semua,sebagian'],
+            'jam_mulai_khusus' => ['nullable', 'string', 'max:8'],
+            'jam_selesai_khusus' => ['nullable', 'string', 'max:8'],
             'deskripsi' => ['nullable', 'string', 'max:1000'],
             'warna' => ['nullable', 'string', 'max:30'],
             'academic_year_id' => ['nullable', 'exists:academic_years,id'],
@@ -193,6 +200,7 @@ class SchoolCalendarController extends Controller
 
         $validated['tanggal_selesai'] = $validated['tanggal_selesai'] ?? $validated['tanggal_mulai'];
         $validated['is_libur'] = $request->boolean('is_libur', in_array($validated['tipe'], ['libur_nasional', 'libur_sekolah', 'libur_semester']));
+        $validated['mode_jurnal'] = $validated['is_libur'] ? 'normal' : ($validated['mode_jurnal'] ?? 'normal');
         $validated['updated_by'] = $request->user()->id;
 
         $oldData = $event->toArray();

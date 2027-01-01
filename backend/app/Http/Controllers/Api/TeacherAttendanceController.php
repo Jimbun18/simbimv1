@@ -1092,10 +1092,17 @@ class TeacherAttendanceController extends Controller
         $alpa = $recs->where('status', 'alpa')->count();
 
         $totalHadirFisik = $hadirTepatWaktu + $terlambatCount + $dinas;
+        $totalTidakHadir = $izin + $sakit + $alpa;
         $totalRecorded = $recs->count();
 
-        $persentase = round(($totalHadirFisik / $workDays) * 100, 1);
-        if ($persentase > 100) $persentase = 100.0;
+        // Hitung persentase mulai dari 100% berdasarkan hari kerja efektif yang sudah berjalan.
+        // Setiap ketidakhadiran (izin/sakit/alpa) akan mengurangi persentase dari 100%.
+        if ($workDays <= 0) {
+            $persentase = 100.0;
+        } else {
+            $persentase = round((max(0, $workDays - $totalTidakHadir) / $workDays) * 100, 1);
+            if ($persentase > 100) $persentase = 100.0;
+        }
 
         if ($persentase >= 95) {
             $predikat = 'Sangat Disiplin';
@@ -1159,11 +1166,15 @@ class TeacherAttendanceController extends Controller
     {
         $start = Carbon::parse($startDate);
         $end = Carbon::parse($endDate);
-        // Hitung Hari Efektif Belajar/Kerja (mengabaikan hari Minggu & hari libur kalender akademik)
-        $workDays = \App\Models\SchoolCalendar::countEffectiveWorkDays($startDate, $endDate);
-        $workDays = max(1, $workDays);
+        // Hitung Hari Efektif Belajar/Kerja yang SUDAH berjalan sampai hari ini
+        // (agar awal bulan dimulai dari 100% dan langsung berkurang saat ada ketidakhadiran)
+        $todayStr = now()->toDateString();
+        $effectiveEndDate = $endDate > $todayStr ? $todayStr : $endDate;
+        $workDays = $startDate <= $effectiveEndDate
+            ? \App\Models\SchoolCalendar::countEffectiveWorkDays($startDate, $effectiveEndDate)
+            : 0;
 
-        TeacherAttendanceService::syncAutoAlphaRange($startDate, min($endDate, now()->toDateString()));
+        TeacherAttendanceService::syncAutoAlphaRange($startDate, $effectiveEndDate);
 
         $teachersQuery = \App\Models\Teacher::select('id', 'nip', 'nik', 'nama_lengkap', 'jenis_ptk', 'foto_path');
         $staffsQuery = \App\Models\Staff::select('id', 'nik', 'nama_lengkap', 'jabatan', 'foto_path');

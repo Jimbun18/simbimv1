@@ -27,7 +27,7 @@ class ScheduleController extends Controller
             'subject:id,nama,kode,kelompok,is_tematik,tema_nomor,muatan_pelajaran',
             'teacher:id,nama_lengkap,nip',
             'room:id,nama,kode',
-            'timeSlot:id,nama,jam_mulai,jam_selesai,urutan,hari',
+            'timeSlot:id,nama,jam_mulai,jam_selesai,urutan,hari,semester_id,jenjang',
         ]);
 
         $today = $request->query('tanggal', now()->toDateString());
@@ -47,6 +47,10 @@ class ScheduleController extends Controller
             if ($activeYear) {
                 $query->where('academic_year_id', $activeYear->id);
             }
+        }
+
+        if ($request->filled('semester_id')) {
+            $query->where('semester_id', $request->query('semester_id'));
         }
 
         if ($request->filled('class_id')) {
@@ -179,12 +183,15 @@ class ScheduleController extends Controller
         $this->conflictService->validateNoConflict($validated);
 
         try {
-            $existing = Schedule::withTrashed()
+            $existingQuery = Schedule::withTrashed()
                 ->where('academic_year_id', $validated['academic_year_id'])
                 ->where('class_id', $validated['class_id'])
                 ->where('hari', $validated['hari'])
-                ->where('time_slot_id', $validated['time_slot_id'])
-                ->first();
+                ->where('time_slot_id', $validated['time_slot_id']);
+            if (!empty($validated['semester_id'])) {
+                $existingQuery->where('semester_id', $validated['semester_id']);
+            }
+            $existing = $existingQuery->first();
 
             $validated['tipe_kegiatan'] = $validated['tipe_kegiatan'] ?? (!empty($validated['subject_id']) ? 'kbm' : 'pembiasaan');
             $validated['status'] = $validated['status'] ?? 'aktif';
@@ -324,6 +331,7 @@ class ScheduleController extends Controller
 
             $validated = $request->validate([
                 'academic_year_id' => ['required', 'exists:academic_years,id'],
+                'semester_id' => ['nullable', 'exists:semesters,id'],
                 'class_id' => ['required', 'exists:classes,id'],
                 'hari' => ['required', 'in:senin,selasa,rabu,kamis,jumat,sabtu'],
                 'time_slot_id' => ['required', 'exists:time_slots,id'],
@@ -339,12 +347,15 @@ class ScheduleController extends Controller
                 'force' => ['nullable', 'boolean'],
             ]);
 
-            $existing = Schedule::withTrashed()
+            $existingQuery = Schedule::withTrashed()
                 ->where('academic_year_id', $validated['academic_year_id'])
                 ->where('class_id', $validated['class_id'])
                 ->where('hari', $validated['hari'])
-                ->where('time_slot_id', $validated['time_slot_id'])
-                ->first();
+                ->where('time_slot_id', $validated['time_slot_id']);
+            if (!empty($validated['semester_id'])) {
+                $existingQuery->where('semester_id', $validated['semester_id']);
+            }
+            $existing = $existingQuery->first();
 
             if ($validated['action'] === 'delete') {
                 if ($existing) {
@@ -372,8 +383,10 @@ class ScheduleController extends Controller
                 $this->conflictService->validateNoConflict($validated, $existing?->id);
             }
 
-            $activeSemester = \App\Models\Semester::where('academic_year_id', $validated['academic_year_id'])
-                ->where('status', 'aktif')->first() ?? \App\Models\Semester::where('status', 'aktif')->first();
+            $activeSemester = !empty($validated['semester_id'])
+                ? \App\Models\Semester::find($validated['semester_id'])
+                : (\App\Models\Semester::where('academic_year_id', $validated['academic_year_id'])
+                    ->where('status', 'aktif')->first() ?? \App\Models\Semester::where('status', 'aktif')->first());
 
             $payload = [
                 'academic_year_id' => $validated['academic_year_id'],

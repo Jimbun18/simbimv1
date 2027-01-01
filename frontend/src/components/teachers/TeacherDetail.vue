@@ -105,7 +105,7 @@ const emit = defineEmits<{
             <span v-if="teacher.nip">NIP: {{ teacher.nip }}</span>
             <span v-else>NIP: -</span>
             <span>•</span>
-            <span>NIK: {{ teacher.nik }}</span>
+            <span>NIK: {{ teacher.nik || '-' }}</span>
             <span v-if="teacher.nuptk">• NUPTK: {{ teacher.nuptk }}</span>
           </div>
         </div>
@@ -237,7 +237,7 @@ const emit = defineEmits<{
         <div class="grid grid-cols-2 gap-3.5 text-xs">
           <div class="p-3 bg-gray-50 rounded-xl">
             <span class="text-gray-400 block text-[10px] uppercase font-semibold">NIK (KTP)</span>
-            <div class="font-mono font-bold text-gray-800 mt-0.5">{{ teacher.nik }}</div>
+            <div class="font-mono font-bold text-gray-800 mt-0.5">{{ teacher.nik || '-' }}</div>
           </div>
 
           <div class="p-3 bg-gray-50 rounded-xl">

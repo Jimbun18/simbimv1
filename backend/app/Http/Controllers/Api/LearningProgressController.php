@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AcademicYear;
 use App\Models\InAppNotification;
 use App\Models\LearningProgress;
 use App\Models\SchoolClass;
+use App\Models\Semester;
 use App\Models\Student;
+use App\Models\StudentAttendance;
+use App\Models\StudentObservation;
+use App\Models\TahfidzGroup;
 use App\Services\ActivityLogService;
 use App\Services\PhotoCompressionService;
 use Illuminate\Http\JsonResponse;
@@ -272,14 +277,220 @@ class LearningProgressController extends Controller
             ];
         });
 
+        // Tren bulanan (6 bulan terakhir)
+        $monthlyTrend = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $dt = now()->subMonths($i);
+            $key = $dt->format('Y-m');
+            $monthItems = $records->filter(fn ($r) => substr((string) $r->tanggal, 0, 7) === $key);
+            $monthlyTrend[] = [
+                'periode' => $key,
+                'label' => $dt->translatedFormat('M Y'),
+                'total' => $monthItems->count(),
+                'tahfidz' => $monthItems->where('kategori', 'tahfidz')->count(),
+                'sholat' => $monthItems->where('kategori', 'sholat')->count(),
+                'akademik' => $monthItems->where('kategori', 'akademik')->count(),
+            ];
+        }
+
+        // Konversi nilai (angka / huruf) untuk grafik tren nilai
+        $gradeMap = [
+            'A+' => 98, 'A' => 95, 'A-' => 90,
+            'B+' => 85, 'B' => 80, 'B-' => 75,
+            'C+' => 72, 'C' => 68, 'C-' => 65,
+            'D' => 55, 'E' => 45,
+        ];
+        $scoreTrend = $records->sortBy('tanggal')->values()
+            ->map(function ($r) use ($gradeMap) {
+                $raw = trim((string) ($r->nilai ?? ''));
+                if ($raw === '') {
+                    return null;
+                }
+                $upper = strtoupper($raw);
+                $num = is_numeric($raw) ? (float) $raw : ($gradeMap[$upper] ?? null);
+                if ($num === null) {
+                    return null;
+                }
+                $num = max(0, min(100, $num));
+                return [
+                    'tanggal' => substr((string) $r->tanggal, 0, 10),
+                    'kategori' => $r->kategori,
+                    'capaian' => $r->capaian,
+                    'nilai_raw' => $raw,
+                    'nilai_num' => round($num, 1),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->take(-20)
+            ->values();
+
+        $avgScore = $scoreTrend->isNotEmpty()
+            ? round($scoreTrend->avg('nilai_num'), 1)
+            : null;
+
         return response()->json([
             'success' => true,
             'message' => 'Ringkasan progres anak berhasil diambil.',
             'data' => [
                 'student' => $student,
                 'total_capaian' => $records->count(),
+                'avg_score' => $avgScore,
                 'categories' => $byCategory,
-                'recent_records' => $records->take(10),
+                'monthly_trend' => $monthlyTrend,
+                'score_trend' => $scoreTrend,
+                'recent_records' => $records->take(50)->values(),
+            ],
+        ]);
+    }
+
+    public function progressCard(Request $request, int $studentId): JsonResponse
+    {
+        $user = $request->user();
+        if ($user->isGuardian()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kartu progres saat ini khusus untuk Guru, Wali Kelas, dan Admin.',
+            ], 403);
+        }
+
+        $student = Student::with(['schoolClass.homeroomTeacher:id,nama_lengkap,nip'])->findOrFail($studentId);
+        $activeYear = AcademicYear::getActive();
+        $activeSemester = $activeYear
+            ? (Semester::where('academic_year_id', $activeYear->id)->where('status', 'aktif')->first()
+                ?? Semester::where('academic_year_id', $activeYear->id)->orderBy('id', 'desc')->first())
+            : null;
+
+        $startDate = $request->query('start_date');
+        $endDate = $request->query('end_date');
+        if (!$startDate || !$endDate) {
+            $bulan = (int) $request->query('bulan', now()->month);
+            $tahun = (int) $request->query('tahun', now()->year);
+            $dt = now()->setDate($tahun, max(1, min(12, $bulan)), 1);
+            $startDate = $dt->copy()->startOfMonth()->toDateString();
+            $endDate = $dt->copy()->endOfMonth()->toDateString();
+            $periodeLabel = $dt->translatedFormat('F Y');
+        } else {
+            $periodeLabel = \Carbon\Carbon::parse($startDate)->translatedFormat('d M Y')
+                . ' – '
+                . \Carbon\Carbon::parse($endDate)->translatedFormat('d M Y');
+        }
+
+        $records = LearningProgress::with(['teacher:id,nama_lengkap', 'subject:id,kode,nama'])
+            ->where('student_id', $studentId)
+            ->whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $endDate)
+            ->orderBy('tanggal', 'asc')
+            ->get();
+
+        $groups = TahfidzGroup::with(['teachers:id,nama_lengkap', 'teacher:id,nama_lengkap'])
+            ->where('status', 'aktif')
+            ->whereHas('students', fn ($q) => $q->where('students.id', $studentId))
+            ->get(['id', 'nama', 'jenis', 'target_juz_atau_jilid', 'teacher_id'])
+            ->map(function ($g) {
+                $names = $g->teachers->pluck('nama_lengkap')->all();
+                if (empty($names) && $g->teacher?->nama_lengkap) {
+                    $names = [$g->teacher->nama_lengkap];
+                }
+                return [
+                    'id' => $g->id,
+                    'nama' => $g->nama,
+                    'jenis' => $g->jenis,
+                    'target' => $g->target_juz_atau_jilid,
+                    'pembimbing' => implode(', ', $names),
+                ];
+            })->values();
+
+        $att = StudentAttendance::where('student_id', $studentId)
+            ->whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $endDate)
+            ->get(['status']);
+        $hadir = $att->where('status', 'hadir')->count();
+        $sakit = $att->where('status', 'sakit')->count();
+        $izin = $att->where('status', 'izin')->count();
+        $alpa = $att->where('status', 'alpa')->count();
+        $totalAtt = $hadir + $sakit + $izin + $alpa;
+
+        $gradeMap = [
+            'A+' => 98, 'A' => 95, 'A-' => 90,
+            'B+' => 85, 'B' => 80, 'B-' => 75,
+            'C+' => 72, 'C' => 68, 'C-' => 65,
+            'D' => 55, 'E' => 45,
+        ];
+        $scoreTrend = $records->map(function ($r) use ($gradeMap) {
+            $raw = trim((string) ($r->nilai ?? ''));
+            if ($raw === '') return null;
+            $num = is_numeric($raw) ? (float) $raw : ($gradeMap[strtoupper($raw)] ?? null);
+            if ($num === null) return null;
+            return [
+                'tanggal' => substr((string) $r->tanggal, 0, 10),
+                'kategori' => $r->kategori,
+                'capaian' => $r->capaian,
+                'nilai_raw' => $raw,
+                'nilai_num' => round(max(0, min(100, $num)), 1),
+            ];
+        })->filter()->values();
+
+        $avgScore = $scoreTrend->isNotEmpty() ? round($scoreTrend->avg('nilai_num'), 1) : null;
+
+        $observations = StudentObservation::with(['teacher:id,nama_lengkap'])
+            ->where('student_id', $studentId)
+            ->whereDate('tanggal', '>=', $startDate)
+            ->whereDate('tanggal', '<=', $endDate)
+            ->orderBy('tanggal', 'asc')
+            ->get(['id', 'tanggal', 'waktu', 'perilaku_diamati', 'catatan_wali_kelas', 'teacher_id']);
+
+        $tahfidzRows = $records->where('kategori', 'tahfidz')->values();
+        $akademikRows = $records->where('kategori', 'akademik')->values();
+        $sholatRows = $records->where('kategori', 'sholat')->values();
+        $lainnyaRows = $records->whereNotIn('kategori', ['tahfidz', 'akademik', 'sholat'])->values();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Data kartu progres perkembangan murid berhasil diambil.',
+            'data' => [
+                'student' => [
+                    'id' => $student->id,
+                    'nama_lengkap' => $student->nama_lengkap,
+                    'nis' => $student->nis,
+                    'nisn' => $student->nisn,
+                    'jenis_kelamin' => $student->jenis_kelamin,
+                    'foto_path' => $student->foto_path,
+                    'kelas' => $student->schoolClass?->nama,
+                    'wali_kelas' => $student->schoolClass?->homeroomTeacher?->nama_lengkap,
+                    'wali_kelas_nip' => $student->schoolClass?->homeroomTeacher?->nip,
+                ],
+                'academic_year' => $activeYear?->nama,
+                'semester' => $activeSemester?->semester_label,
+                'periode' => [
+                    'start_date' => $startDate,
+                    'end_date' => $endDate,
+                    'label' => $periodeLabel,
+                ],
+                'groups' => $groups,
+                'attendance' => [
+                    'hadir' => $hadir,
+                    'sakit' => $sakit,
+                    'izin' => $izin,
+                    'alpa' => $alpa,
+                    'total' => $totalAtt,
+                    'persentase' => $totalAtt > 0 ? round(($hadir / $totalAtt) * 100, 1) : 100.0,
+                ],
+                'summary' => [
+                    'total_catatan' => $records->count(),
+                    'avg_score' => $avgScore,
+                    'latest_tahfidz' => $tahfidzRows->last()?->capaian,
+                    'latest_akademik' => $akademikRows->last()?->capaian,
+                    'latest_sholat' => $sholatRows->last()?->nilai ?: $sholatRows->last()?->capaian,
+                ],
+                'score_trend' => $scoreTrend,
+                'sections' => [
+                    'tahfidz' => $tahfidzRows,
+                    'akademik' => $akademikRows,
+                    'sholat' => $sholatRows,
+                    'lainnya' => $lainnyaRows,
+                ],
+                'observations' => $observations,
             ],
         ]);
     }

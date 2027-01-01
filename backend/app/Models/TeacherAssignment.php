@@ -13,6 +13,7 @@ class TeacherAssignment extends Model
     protected $fillable = [
         'teacher_id',
         'subject_id',
+        'muatan_pelajaran',
         'class_id',
         'academic_year_id',
         'semester_id',

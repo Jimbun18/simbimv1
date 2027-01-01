@@ -22,7 +22,23 @@ class TimeSlotController extends Controller
             $query->where('jenis', $request->query('jenis'));
         }
 
-        $slots = $query->orderBy('hari')->orderBy('urutan')->get();
+        if ($request->filled('semester_id')) {
+            $semesterId = $request->query('semester_id');
+            if ($semesterId === 'null') {
+                $query->whereNull('semester_id');
+            } else {
+                $query->where('semester_id', $semesterId);
+            }
+        }
+
+        if ($request->filled('jenjang')) {
+            $jenjang = $request->query('jenjang');
+            $query->where(function ($q) use ($jenjang) {
+                $q->where('jenjang', $jenjang)->orWhereNull('jenjang');
+            });
+        }
+
+        $slots = $query->orderBy('hari')->orderBy('urutan')->orderBy('jam_mulai')->get();
 
         return response()->json([
             'success' => true,
@@ -34,12 +50,14 @@ class TimeSlotController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'nama' => ['required', 'string', 'max:30'],
+            'nama' => ['required', 'string', 'max:60'],
             'jenis' => ['required', 'in:belajar,istirahat'],
             'jam_mulai' => ['required', 'date_format:H:i:s,H:i'],
             'jam_selesai' => ['required', 'date_format:H:i:s,H:i', 'after:jam_mulai'],
             'urutan' => ['required', 'integer', 'min:1'],
             'hari' => ['required', 'in:senin,selasa,rabu,kamis,jumat,sabtu'],
+            'semester_id' => ['nullable', 'exists:semesters,id'],
+            'jenjang' => ['nullable', 'string', 'max:20'],
         ], [
             'jam_selesai.after' => 'Jam selesai harus lebih akhir dari jam mulai.',
         ]);
@@ -75,12 +93,14 @@ class TimeSlotController extends Controller
     public function update(Request $request, TimeSlot $timeSlot): JsonResponse
     {
         $validated = $request->validate([
-            'nama' => ['sometimes', 'required', 'string', 'max:30'],
+            'nama' => ['sometimes', 'required', 'string', 'max:60'],
             'jenis' => ['sometimes', 'required', 'in:belajar,istirahat'],
             'jam_mulai' => ['sometimes', 'required', 'date_format:H:i:s,H:i'],
             'jam_selesai' => ['sometimes', 'required', 'date_format:H:i:s,H:i', 'after:jam_mulai'],
             'urutan' => ['sometimes', 'required', 'integer', 'min:1'],
             'hari' => ['sometimes', 'required', 'in:senin,selasa,rabu,kamis,jumat,sabtu'],
+            'semester_id' => ['nullable', 'exists:semesters,id'],
+            'jenjang' => ['nullable', 'string', 'max:20'],
         ]);
 
         $oldData = $timeSlot->toArray();

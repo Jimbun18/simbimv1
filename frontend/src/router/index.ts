@@ -130,6 +130,18 @@ const routes: RouteRecordRaw[] = [
     redirect: '/classes-schedules?tab=calendar',
   },
   {
+    path: '/jurnal-harian-guru',
+    name: 'jurnal-harian-guru',
+    component: () => import('../views/TeacherDailyJournalView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
+  },
+  {
+    path: '/rekap-jurnal-guru',
+    name: 'rekap-jurnal-guru',
+    component: () => import('../views/TeacherJournalArchiveView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'pengawas'] },
+  },
+  {
     path: '/my-schedule',
     name: 'my-schedule',
     component: () => import('../views/MyScheduleView.vue'),
@@ -181,6 +193,12 @@ const routes: RouteRecordRaw[] = [
     path: '/progress-activities',
     name: 'progress-activities',
     component: () => import('../views/ProgressAndActivitiesView.vue'),
+    meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
+  },
+  {
+    path: '/kelompok-tahfidz',
+    name: 'kelompok-tahfidz',
+    component: () => import('../views/TahfidzGroupsView.vue'),
     meta: { requiresAuth: true, role: ['kepala_sekolah', 'staf_admin', 'guru', 'pengawas'] },
   },
   {

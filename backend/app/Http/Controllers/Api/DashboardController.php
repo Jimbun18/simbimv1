@@ -114,6 +114,30 @@ class DashboardController extends Controller
         $asetRusakBerat = (int) ($assetSummary->rusak_berat ?? 0);
         $asetDipinjam = AssetLoan::where('status', 'dipinjam')->count();
 
+        // 4b. JURNAL HARIAN, KESISWAAN & BK (Tambahan aman — tidak mengubah key lama untuk smt_lpmp)
+        $jurnalToday = \App\Models\TeacherDailyJournal::whereDate('tanggal', $today)->get(['status']);
+        $jurnalTerkirim = $jurnalToday->where('status', 'submitted')->count();
+        $jurnalDitinjau = $jurnalToday->where('status', 'reviewed')->count();
+        $jurnalDraft = $jurnalToday->where('status', 'draft')->count();
+
+        $kelompokTahfidz = \App\Models\TahfidzGroup::where('status', 'aktif')
+            ->whereIn('jenis', ['iqro_tahfidz', 'alquran_tahfidz'])->count();
+        $kelompokCalistung = \App\Models\TahfidzGroup::where('status', 'aktif')
+            ->whereIn('jenis', ['calistung_matrikulasi', 'calistung_akselerasi'])->count();
+        $ppdbTotal = \Illuminate\Support\Facades\Schema::hasTable('ppdb_registrations')
+            ? \Illuminate\Support\Facades\DB::table('ppdb_registrations')->whereNull('deleted_at')->count()
+            : 0;
+        $ppdbBaru = \Illuminate\Support\Facades\Schema::hasTable('ppdb_registrations')
+            ? \Illuminate\Support\Facades\DB::table('ppdb_registrations')->whereNull('deleted_at')->whereIn('status', ['pending', 'menunggu', 'baru'])->count()
+            : 0;
+
+        $belumDilihatBk = \App\Models\StudentObservation::whereNull('dilihat_bk_at')->count();
+        $kasusBkAktif = \Illuminate\Support\Facades\Schema::hasTable('bk_counseling_cases')
+            ? \Illuminate\Support\Facades\DB::table('bk_counseling_cases')
+                ->whereNotIn('status_saat_ini', ['Selesai', 'selesai', 'Ditutup', 'ditutup', 'Berhenti'])
+                ->count()
+            : 0;
+
         // 5. AUDIT LOG TERKINI (10 aktivitas terakhir)
         $recentLogs = ActivityLog::with('user:id,nama,username')
             ->latest('created_at')
@@ -186,6 +210,23 @@ class DashboardController extends Controller
                     'rusak_ringan' => $asetRusakRingan,
                     'rusak_berat' => $asetRusakBerat,
                     'sedang_dipinjam' => $asetDipinjam,
+                ],
+                'jurnal_hari_ini' => [
+                    'total_guru' => $totalGuru,
+                    'terkirim' => $jurnalTerkirim,
+                    'ditinjau' => $jurnalDitinjau,
+                    'draft' => $jurnalDraft,
+                    'belum_mengisi' => max(0, $totalGuru - $jurnalTerkirim - $jurnalDitinjau - $jurnalDraft),
+                ],
+                'kesiswaan' => [
+                    'kelompok_tahfidz' => $kelompokTahfidz,
+                    'kelompok_calistung' => $kelompokCalistung,
+                    'ppdb_total' => $ppdbTotal,
+                    'ppdb_baru' => $ppdbBaru,
+                ],
+                'bk' => [
+                    'belum_dilihat_bk' => $belumDilihatBk,
+                    'kasus_aktif' => $kasusBkAktif,
                 ],
                 'aktivitas_terbaru' => $recentLogs,
             ],

@@ -4,10 +4,20 @@
     <div class="bg-white p-4 sm:p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
       <!-- Class Selector Pills -->
       <div class="space-y-1.5">
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">Pilih Rombel Kelas:</span>
-          <span class="px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-bold rounded-md border border-purple-200">
-            TP 2026/2027 (Ganjil)
+          <select
+            v-if="semestersList.length > 0"
+            v-model="selectedSemesterId"
+            @change="onSemesterChange"
+            class="px-2.5 py-0.5 bg-purple-50 text-purple-800 text-[11px] font-bold rounded-md border border-purple-200 focus:outline-none focus:ring-2 focus:ring-purple-400 cursor-pointer"
+          >
+            <option v-for="sem in semestersList" :key="sem.id" :value="sem.id">
+              {{ sem.nama_lengkap || sem.semester_label || sem.semester }} ({{ sem.status }})
+            </option>
+          </select>
+          <span v-else class="px-2 py-0.5 bg-purple-50 text-purple-700 text-[10px] font-bold rounded-md border border-purple-200">
+            TP 2026/2027
           </span>
         </div>
         <div v-if="loadingLookups" class="flex items-center gap-2 py-1 text-xs text-gray-400">
@@ -151,8 +161,75 @@
       </div>
     </div>
 
+    <!-- VIEW A0: MATRIKS DINAMIS (Semester dengan TimeSlot per Jenjang, mis. Semester 2) -->
+    <div v-if="scheduleViewMode === 'matrix' && hasDynamicSemesterSlots" class="bg-white p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm print-area">
+      <div class="text-center mb-3">
+        <h2 class="text-sm sm:text-base md:text-lg font-black text-gray-900 tracking-wider uppercase">
+          JADWAL PELAJARAN {{ selectedClass?.nama?.toUpperCase() || 'KELAS' }}
+        </h2>
+        <p class="text-xs sm:text-sm font-bold text-gray-700 tracking-wider uppercase">
+          {{ selectedSemester?.nama_lengkap || 'TAHUN PELAJARAN 2026/2027' }}
+        </p>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse border border-slate-300 text-xs min-w-[780px]">
+          <thead>
+            <tr class="bg-sky-600 text-white">
+              <th class="border border-slate-300 px-2 py-2 w-10 text-center">No</th>
+              <th class="border border-slate-300 px-2.5 py-2 w-32 text-center">Waktu</th>
+              <th v-for="hari in dynamicDays" :key="hari" class="border border-slate-300 px-2 py-2 text-center uppercase">
+                {{ hari }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in dynamicMatrixRows" :key="row.urutan" :class="row.jenis === 'istirahat' ? 'bg-slate-50/80' : 'bg-white'">
+              <td class="border border-slate-300 px-2 py-1.5 text-center font-mono text-[11px] text-slate-500">{{ row.urutan }}</td>
+              <td class="border border-slate-300 px-2 py-1.5 text-center font-mono text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                {{ row.jam_label }}
+              </td>
+              <td
+                v-for="hari in dynamicDays"
+                :key="`${row.urutan}-${hari}`"
+                @click="openQuickSet(hari, row.urutan)"
+                class="border border-slate-300 px-2 py-1.5 align-top cursor-pointer hover:bg-sky-50/70 transition"
+                :class="getDynamicCellClass(cellSchedule(hari, row.urutan), row.jenis)"
+              >
+                <div v-if="cellSchedule(hari, row.urutan)" class="space-y-0.5">
+                  <div class="font-bold text-[11px] leading-snug text-slate-900">
+                    {{ cellSchedule(hari, row.urutan).judul_kegiatan || cellSchedule(hari, row.urutan).subject?.nama || '-' }}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1">
+                    <span
+                      v-if="cellSchedule(hari, row.urutan).subject?.kode"
+                      class="inline-block px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-100 text-indigo-800"
+                    >
+                      {{ cellSchedule(hari, row.urutan).subject.kode }}
+                    </span>
+                    <span
+                      v-if="cellSchedule(hari, row.urutan).teacher?.nama_lengkap"
+                      class="text-[9.5px] text-slate-600 truncate max-w-[140px]"
+                    >
+                      {{ cellSchedule(hari, row.urutan).teacher.nama_lengkap }}
+                    </span>
+                  </div>
+                </div>
+                <div v-else class="text-[10px] text-slate-300 text-center">—</div>
+              </td>
+            </tr>
+            <tr v-if="dynamicMatrixRows.length === 0">
+              <td :colspan="2 + dynamicDays.length" class="py-10 text-center text-slate-400">
+                Belum ada blok waktu untuk semester dan jenjang ini.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- VIEW A: MATRIKS GRID RESMI 10-KOLOM -->
-    <div v-if="scheduleViewMode === 'matrix'" class="bg-white p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm print-area">
+    <div v-if="scheduleViewMode === 'matrix' && !hasDynamicSemesterSlots" class="bg-white p-3 sm:p-5 rounded-2xl border border-gray-200 shadow-sm print-area">
       <!-- Timetable Header Title (Always printed) -->
       <div class="text-center mb-3">
         <h2 class="text-sm sm:text-base md:text-lg font-black text-gray-900 tracking-wider uppercase">
@@ -835,6 +912,40 @@
               </select>
             </div>
 
+            <!-- Pilihan Mata Pelajaran Spesifik (Muatan di dalam Tema) -->
+            <div v-if="quickSetMuatanList.length > 0" class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-1.5">
+              <label class="block text-[11px] font-bold text-blue-900">
+                Pilih Mata Pelajaran Spesifik (1-Klik)
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  @click="selectQuickSetMuatan('')"
+                  :class="!quickSetMuatanList.some(m => (quickSetForm.judul_kegiatan || '').toLowerCase().includes(m.toLowerCase()))
+                    ? 'bg-purple-600 text-white font-bold shadow-2xs'
+                    : 'bg-white text-purple-800 border border-purple-200 hover:bg-purple-100 font-medium'"
+                  class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer"
+                >
+                  Semua / Fleksibel
+                </button>
+                <button
+                  v-for="m in quickSetMuatanList"
+                  :key="m"
+                  type="button"
+                  @click="selectQuickSetMuatan(m)"
+                  :class="(quickSetForm.judul_kegiatan || '').toLowerCase().includes(m.toLowerCase())
+                    ? 'bg-blue-600 text-white font-bold shadow-2xs'
+                    : 'bg-white text-blue-800 border border-blue-200 hover:bg-blue-100 font-medium'"
+                  class="px-2.5 py-1 rounded-lg text-[11px] transition cursor-pointer"
+                >
+                  {{ m }}
+                </button>
+              </div>
+              <p class="text-[10px] text-blue-700/80">
+                Klik mata pelajaran untuk mengisi judul & menarik guru pengajar secara otomatis.
+              </p>
+            </div>
+
             <!-- Judul Kegiatan Input -->
             <div>
               <label class="block text-xs font-bold text-gray-700 mb-1">Judul / Teks Kegiatan di Jadwal *</label>
@@ -939,9 +1050,59 @@ const emit = defineEmits<{
 const classes = ref<any[]>([]);
 const schedules = ref<any[]>([]);
 const timeSlots = ref<any[]>([]);
+const semestersList = ref<any[]>([]);
+const selectedSemesterId = ref<number | null>(null);
 const teachersList = ref<any[]>([]);
 const subjectsList = ref<any[]>([]);
 const assignmentsList = ref<any[]>([]);
+
+const dynamicDays = ['senin', 'selasa', 'rabu', 'kamis', 'jumat'];
+
+const selectedSemester = computed(() => semestersList.value.find(s => s.id === selectedSemesterId.value) || null);
+
+const selectedClassJenjang = computed(() => {
+  const t = Number(selectedClass.value?.tingkat);
+  if (t === 1 || t === 2) return '1-2';
+  if (t === 3 || t === 4) return '3-4';
+  if (t === 5 || t === 6) return '5-6';
+  return null;
+});
+
+const hasDynamicSemesterSlots = computed(() => {
+  if (!selectedSemesterId.value) return false;
+  return timeSlots.value.some(t => Number(t.semester_id) === Number(selectedSemesterId.value) && !!t.jenjang);
+});
+
+const dynamicMatrixRows = computed(() => {
+  const jenjang = selectedClassJenjang.value;
+  const scoped = timeSlots.value.filter(t => {
+    const matchSem = selectedSemesterId.value ? Number(t.semester_id) === Number(selectedSemesterId.value) : true;
+    const matchJenjang = jenjang ? t.jenjang === jenjang : true;
+    return matchSem && matchJenjang;
+  });
+
+  const byUrutan = new Map<number, any>();
+  for (const s of scoped) {
+    if (!byUrutan.has(s.urutan)) {
+      byUrutan.set(s.urutan, {
+        urutan: s.urutan,
+        nama: s.nama,
+        jenis: s.jenis,
+        jam_label: `${(s.jam_mulai || '').slice(0, 5)} - ${(s.jam_selesai || '').slice(0, 5)}`,
+      });
+    }
+  }
+  return Array.from(byUrutan.values()).sort((a, b) => a.urutan - b.urutan);
+});
+
+const getDynamicCellClass = (sched: any, slotJenis: string) => {
+  if (!sched) return slotJenis === 'istirahat' ? 'bg-slate-50/70' : 'bg-white';
+  if (sched.subject?.kode === 'TAHFIDZ') return 'bg-emerald-50/80';
+  if (sched.tipe_kegiatan === 'pembiasaan') return 'bg-amber-50/60';
+  if ((sched.judul_kegiatan || '').toLowerCase().includes('madin')) return 'bg-purple-50/70';
+  if ((sched.judul_kegiatan || '').toLowerCase().includes('kokurikuler')) return 'bg-sky-50/70';
+  return 'bg-white';
+};
 
 const selectedClassId = ref<number | null>(null);
 const scheduleViewMode = ref<'matrix' | 'table'>('matrix');
@@ -1017,26 +1178,47 @@ const sortedSchedules = computed(() => {
   });
 });
 
+const fetchTimeSlots = async () => {
+  const params: any = {};
+  if (selectedSemesterId.value) {
+    const sem = semestersList.value.find(s => s.id === selectedSemesterId.value);
+    if (sem && sem.semester === 'genap') {
+      params.semester_id = selectedSemesterId.value;
+    } else {
+      params.semester_id = 'null';
+    }
+  }
+  const resSlots = await api.get('/time-slots', { params });
+  if (resSlots.data?.success) {
+    timeSlots.value = resSlots.data.data || [];
+  }
+};
+
 const loadLookups = async () => {
   loadingLookups.value = true;
   try {
-    const [resClasses, resSlots, resTeachers, resSubjects, resAssigns] = await Promise.allSettled([
+    const [resSemesters, resClasses, resTeachers, resSubjects, resAssigns] = await Promise.allSettled([
+      api.get('/semesters'),
       api.get('/classes', { params: { all: true } }),
-      api.get('/time-slots'),
       api.get('/teachers'),
       api.get('/subjects', { params: { all: true } }),
       api.get('/teacher-assignments', { params: { academic_year_id: props.activeYearId || undefined } }),
     ]);
 
+    if (resSemesters.status === 'fulfilled' && resSemesters.value.data?.success) {
+      semestersList.value = resSemesters.value.data.data || [];
+      if (!selectedSemesterId.value && semestersList.value.length > 0) {
+        const genap = semestersList.value.find((s: any) => s.semester === 'genap');
+        const aktif = semestersList.value.find((s: any) => s.status === 'aktif');
+        selectedSemesterId.value = (aktif || genap || semestersList.value[0]).id;
+      }
+    }
     if (resClasses.status === 'fulfilled' && resClasses.value.data?.success) {
       classes.value = resClasses.value.data.data || [];
       if (!selectedClassId.value && classes.value.length > 0) {
         const cls3 = classes.value.find((c: any) => c.nama.includes('3'));
         selectedClassId.value = cls3 ? cls3.id : classes.value[0].id;
       }
-    }
-    if (resSlots.status === 'fulfilled' && resSlots.value.data?.success) {
-      timeSlots.value = resSlots.value.data.data || [];
     }
     if (resTeachers.status === 'fulfilled' && resTeachers.value.data?.success) {
       teachersList.value = resTeachers.value.data.data || [];
@@ -1047,11 +1229,17 @@ const loadLookups = async () => {
     if (resAssigns.status === 'fulfilled' && resAssigns.value.data?.success) {
       assignmentsList.value = resAssigns.value.data.data || [];
     }
+    await fetchTimeSlots();
   } catch (err) {
     console.error('Gagal mengambil lookup jadwal:', err);
   } finally {
     loadingLookups.value = false;
   }
+};
+
+const onSemesterChange = async () => {
+  await fetchTimeSlots();
+  await fetchClassSchedules();
 };
 
 const fetchClassSchedules = async () => {
@@ -1064,6 +1252,7 @@ const fetchClassSchedules = async () => {
     };
     const academicYearId = props.activeYearId || selectedClass.value?.academic_year_id || 1;
     if (academicYearId) params.academic_year_id = academicYearId;
+    if (selectedSemesterId.value) params.semester_id = selectedSemesterId.value;
 
     const res = await api.get('/schedules', { params });
     if (res.data.success) {
@@ -1228,13 +1417,17 @@ const quickSetForm = ref<any>({
 });
 
 const openQuickSet = (hari: string, urutan: number) => {
-  const ts = timeSlots.value.find(t => t.hari === hari && t.urutan === urutan);
+  const ts = timeSlots.value.find(t =>
+    t.hari === hari &&
+    t.urutan === urutan &&
+    (!hasDynamicSemesterSlots.value || t.jenjang === selectedClassJenjang.value)
+  );
   const existing = cellSchedule(hari, urutan);
 
   let jamMulai = existing?.time_slot?.jam_mulai?.slice(0, 5) || ts?.jam_mulai?.slice(0, 5) || '08:00';
   let jamSelesai = existing?.time_slot?.jam_selesai?.slice(0, 5) || ts?.jam_selesai?.slice(0, 5) || '08:35';
 
-  if (modeSlot2x35.value) {
+  if (modeSlot2x35.value && !hasDynamicSemesterSlots.value) {
     if (urutan === 4) {
       jamMulai = jamMulai || '08:00';
       if (jamSelesai === '08:35' || !existing?.time_slot?.jam_selesai) {
@@ -1297,6 +1490,41 @@ const findAssignedTeacherForSubject = (subId: number, slotUrutan: number = 1): n
   return null;
 };
 
+const quickSetMuatanList = computed<string[]>(() => {
+  const sub = subjectsList.value.find(s => Number(s.id) === Number(quickSetForm.value.subject_id));
+  if (sub && sub.is_tematik && Array.isArray(sub.muatan_pelajaran)) {
+    return sub.muatan_pelajaran;
+  }
+  return [];
+});
+
+const selectQuickSetMuatan = (muatan: string) => {
+  const sub = subjectsList.value.find(s => Number(s.id) === Number(quickSetForm.value.subject_id));
+  const temaLabel = sub?.nama || 'Tema';
+  quickSetForm.value.tipe_kegiatan = 'kbm';
+
+  if (!muatan) {
+    // Fleksibel: guru bebas memilih mata pelajaran spesifik saat mengisi Jurnal Harian Guru
+    quickSetForm.value.judul_kegiatan = temaLabel;
+    const general = findAssignedTeacherForSubject(Number(quickSetForm.value.subject_id), quickSetForm.value.slot_urutan || 1);
+    if (general) quickSetForm.value.teacher_id = general;
+    return;
+  }
+
+  quickSetForm.value.judul_kegiatan = `${muatan} (${temaLabel})`;
+
+  // Otomatis tarik guru pengajar jika ada penugasan spesifik untuk muatan ini
+  const specific = assignmentsList.value.find((a: any) =>
+    Number(a.class_id) === Number(selectedClassId.value) &&
+    Number(a.subject_id) === Number(quickSetForm.value.subject_id) &&
+    a.muatan_pelajaran &&
+    a.muatan_pelajaran.toLowerCase() === muatan.toLowerCase()
+  );
+  if (specific?.teacher_id) {
+    quickSetForm.value.teacher_id = specific.teacher_id;
+  }
+};
+
 const onSubjectChange = () => {
   const subId = quickSetForm.value.subject_id;
   if (!subId) return;
@@ -1352,6 +1580,7 @@ const saveQuickSet = async () => {
     const payload = {
       action: 'save',
       academic_year_id: academicYearId,
+      semester_id: selectedSemesterId.value || undefined,
       class_id: selectedClassId.value,
       hari: quickSetForm.value.hari,
       time_slot_id: quickSetForm.value.time_slot_id,
@@ -1368,9 +1597,9 @@ const saveQuickSet = async () => {
 
     const res = await api.post('/schedules/quick-set', payload);
     if (res.data.success) {
-      // If 2x35 mode is active, synchronize paired slot (slot 4 -> 5, slot 9 -> 10)
+      // If 2x35 mode is active (legacy semester 1), synchronize paired slot (slot 4 -> 5, slot 9 -> 10)
       const pairUrutan = quickSetForm.value.slot_urutan === 4 ? 5 : (quickSetForm.value.slot_urutan === 9 ? 10 : null);
-      if (modeSlot2x35.value && pairUrutan) {
+      if (modeSlot2x35.value && !hasDynamicSemesterSlots.value && pairUrutan) {
         const pairSlot = timeSlots.value.find(t => t.hari === quickSetForm.value.hari && t.urutan === pairUrutan);
         if (pairSlot) {
           try {
@@ -1391,10 +1620,7 @@ const saveQuickSet = async () => {
       await fetchClassSchedules();
 
       try {
-        const resSlots = await api.get('/time-slots');
-        if (resSlots.data.success) {
-          timeSlots.value = resSlots.data.data;
-        }
+        await fetchTimeSlots();
       } catch (e) {
         // ignore
       }

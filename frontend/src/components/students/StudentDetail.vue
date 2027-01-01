@@ -4,6 +4,7 @@ import api from '../../services/api';
 import { useAuthStore } from '../../stores/auth';
 import { formatDateIndo } from '../../utils/date';
 import { getStorageUrl } from '../../utils/storage';
+import StudentProgressTab from './StudentProgressTab.vue';
 
 const props = defineProps<{
   student: any;
@@ -16,7 +17,7 @@ const emit = defineEmits<{
 
 const auth = useAuthStore();
 const selectedStudent = ref<any>(props.student);
-const detailTab = ref<'identitas' | 'rombel' | 'alamat' | 'ortu' | 'fisik' | 'bantuan' | 'rapor'>('identitas');
+const detailTab = ref<'identitas' | 'rombel' | 'alamat' | 'ortu' | 'fisik' | 'bantuan' | 'rapor' | 'progres'>('identitas');
 const studentReportHistory = ref<any[]>([]);
 const loadingReportHistory = ref(false);
 
@@ -216,13 +217,20 @@ onMounted(() => {
     <!-- Tab Navigation & Content Container -->
     <div class="bg-white rounded-3xl border border-gray-100 shadow-sm overflow-hidden">
       <!-- Tab Navigation Bar -->
-      <div class="border-b border-gray-100 bg-slate-50/50 px-4 sm:px-6 flex overflow-x-auto gap-2 text-xs font-semibold">
+      <div class="border-b border-gray-100 bg-slate-50/50 px-4 sm:px-6 flex flex-wrap gap-1.5 text-xs font-semibold">
         <button
           @click="detailTab = 'identitas'"
           :class="detailTab === 'identitas' ? 'border-emerald-600 text-emerald-700 bg-white shadow-xs font-bold' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-100/60'"
-          class="py-3.5 px-4 border-b-2 rounded-t-xl whitespace-nowrap transition flex items-center gap-2 cursor-pointer"
+          class="py-3 px-3.5 border-b-2 rounded-t-xl whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer"
         >
           <span>👤 Identitas Pokok</span>
+        </button>
+        <button
+          @click="detailTab = 'progres'"
+          :class="detailTab === 'progres' ? 'border-emerald-600 text-emerald-700 bg-white shadow-xs font-bold' : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-100/60'"
+          class="py-3 px-3.5 border-b-2 rounded-t-xl whitespace-nowrap transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>📈 Catatan Progres</span>
         </button>
         <button
           @click="detailTab = 'rombel'"
@@ -1011,6 +1019,10 @@ onMounted(() => {
               </div>
             </div>
           </div>
+        </div>
+        <!-- TAB 8: CATATAN PROGRES & GRAFIK -->
+        <div v-if="detailTab === 'progres'">
+          <StudentProgressTab :student-id="selectedStudent.id" />
         </div>
       </div>
 

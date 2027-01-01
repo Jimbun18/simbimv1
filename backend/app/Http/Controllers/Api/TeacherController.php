@@ -86,7 +86,7 @@ class TeacherController extends Controller
         $validated = $request->validate([
             'nip' => ['nullable', 'string', 'max:18', 'unique:teachers,nip'],
             'nuptk' => ['nullable', 'string', 'size:16', 'unique:teachers,nuptk'],
-            'nik' => ['required', 'string', 'size:16', 'regex:/^\d{16}$/', 'unique:teachers,nik'],
+            'nik' => ['nullable', 'string', 'size:16', 'regex:/^\d{16}$/', 'unique:teachers,nik'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'gelar_depan' => ['nullable', 'string', 'max:30'],
             'gelar_belakang' => ['nullable', 'string', 'max:30'],
@@ -173,7 +173,16 @@ class TeacherController extends Controller
             // Optionally create user account for teacher
             if (!empty($validated['create_user_account'])) {
                 $roleGuru = Role::where('nama', Role::GURU)->firstOrFail();
-                $username = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $validated['nip'] ?? $validated['nik']));
+                $baseUsername = $validated['nip'] ?? $validated['nik'] ?? explode(' ', trim($validated['nama_lengkap']))[0] ?? 'guru';
+                $username = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $baseUsername));
+                if ($username === '') {
+                    $username = 'guru' . random_int(100, 999);
+                }
+                $originalUsername = $username;
+                $counter = 1;
+                while (User::where('username', $username)->exists()) {
+                    $username = $originalUsername . $counter++;
+                }
                 
                 $user = User::create([
                     'nama' => NameFormatter::titleCase($validated['nama_lengkap']),
@@ -234,7 +243,7 @@ class TeacherController extends Controller
         $validated = $request->validate([
             'nip' => ['nullable', 'string', 'max:18', Rule::unique('teachers', 'nip')->ignore($teacher->id)],
             'nuptk' => ['nullable', 'string', 'size:16', Rule::unique('teachers', 'nuptk')->ignore($teacher->id)],
-            'nik' => ['sometimes', 'required', 'string', 'size:16', 'regex:/^\d{16}$/', Rule::unique('teachers', 'nik')->ignore($teacher->id)],
+            'nik' => ['nullable', 'string', 'size:16', 'regex:/^\d{16}$/', Rule::unique('teachers', 'nik')->ignore($teacher->id)],
             'nama_lengkap' => ['sometimes', 'required', 'string', 'max:150'],
             'gelar_depan' => ['nullable', 'string', 'max:30'],
             'gelar_belakang' => ['nullable', 'string', 'max:30'],

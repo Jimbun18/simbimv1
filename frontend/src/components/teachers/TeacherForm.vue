@@ -380,11 +380,10 @@ const handleSubmit = () => {
             </div>
 
             <div>
-              <label class="block font-semibold text-gray-700 text-xs mb-1">NIK (16 Digit KTP) <span class="text-rose-500">*</span></label>
+              <label class="block font-semibold text-gray-700 text-xs mb-1">NIK (16 Digit KTP) <span class="text-gray-400 font-normal">(opsional)</span></label>
               <input
                 v-model="form.nik"
                 type="text"
-                required
                 maxlength="16"
                 placeholder="Contoh: 330201..."
                 class="w-full border border-gray-200 rounded-xl p-2.5 text-xs font-mono focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-hidden transition"

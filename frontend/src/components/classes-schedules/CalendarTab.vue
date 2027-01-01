@@ -11,6 +11,9 @@ export interface CalendarEvent {
   tanggal_selesai: string
   tipe: 'libur_nasional' | 'libur_sekolah' | 'libur_semester' | 'kbm_khusus' | 'kegiatan_sekolah'
   is_libur: boolean
+  mode_jurnal?: 'normal' | 'ganti_semua' | 'sebagian'
+  jam_mulai_khusus?: string | null
+  jam_selesai_khusus?: string | null
   warna: string
   deskripsi?: string
   academic_year_id?: number
@@ -57,6 +60,9 @@ const form = ref({
   tanggal_selesai: '',
   tipe: 'libur_nasional' as CalendarEvent['tipe'],
   is_libur: true,
+  mode_jurnal: 'normal' as 'normal' | 'ganti_semua' | 'sebagian',
+  jam_mulai_khusus: '',
+  jam_selesai_khusus: '',
   warna: '#ef4444',
   deskripsi: '',
 })
@@ -269,6 +275,9 @@ const openCreateModal = (presetDate?: string) => {
     tanggal_selesai: defaultDate,
     tipe: 'libur_nasional',
     is_libur: true,
+    mode_jurnal: 'normal',
+    jam_mulai_khusus: '',
+    jam_selesai_khusus: '',
     warna: '#ef4444',
     deskripsi: '',
   }
@@ -285,6 +294,9 @@ const openEditModal = (event: CalendarEvent) => {
     tanggal_selesai: event.tanggal_selesai.substring(0, 10),
     tipe: event.tipe,
     is_libur: event.is_libur,
+    mode_jurnal: event.mode_jurnal || 'normal',
+    jam_mulai_khusus: event.jam_mulai_khusus ? event.jam_mulai_khusus.slice(0, 5) : '',
+    jam_selesai_khusus: event.jam_selesai_khusus ? event.jam_selesai_khusus.slice(0, 5) : '',
     warna: event.warna || '#ef4444',
     deskripsi: event.deskripsi || '',
   }
@@ -910,6 +922,29 @@ defineExpose({
           </div>
 
           <!-- Deskripsi -->
+          <!-- Pengaruh ke Jurnal Harian Guru (khusus non-libur) -->
+          <div v-if="!form.is_libur" class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 space-y-2">
+            <label class="block font-bold text-emerald-900">Pengaruh ke Jurnal Harian Guru</label>
+            <select
+              v-model="form.mode_jurnal"
+              class="w-full bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              <option value="normal">Info saja (Jadwal KBM tetap normal)</option>
+              <option value="ganti_semua">Ganti seluruh jadwal hari itu (1 kartu seharian, mis. PSTS/PSAS / Pramuka Siaga)</option>
+              <option value="sebagian">Tambahkan 1 kartu kegiatan khusus (jadwal normal tetap tampil)</option>
+            </select>
+            <div v-if="form.mode_jurnal !== 'normal'" class="grid grid-cols-2 gap-2 pt-1">
+              <div>
+                <label class="block text-[10.5px] font-semibold text-emerald-900 mb-0.5">Jam Mulai (Opsional)</label>
+                <input v-model="form.jam_mulai_khusus" type="time" class="w-full bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-semibold text-emerald-900 mb-0.5">Jam Selesai (Opsional)</label>
+                <input v-model="form.jam_selesai_khusus" type="time" class="w-full bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 text-xs" />
+              </div>
+            </div>
+          </div>
+
           <div>
             <label class="block font-bold text-slate-700 mb-1">Catatan / Keterangan</label>
             <textarea

@@ -126,7 +126,7 @@ watch(() => route.path, (newPath) => {
   isMobileDrawerOpen.value = false
   if (newPath === '/classes-schedules') expandedMenus.value['classes-schedules'] = true
   if (newPath === '/attendance-management') expandedMenus.value['attendance-management'] = true
-  if (newPath === '/progress-activities') expandedMenus.value['progress-activities'] = true
+  if (newPath === '/progress-activities' || newPath === '/kelompok-tahfidz') expandedMenus.value['progress-activities'] = true
   if (newPath === '/rapor') expandedMenus.value['rapor'] = true
   if (newPath === '/finance') expandedMenus.value['finance'] = true
   if (newPath === '/users-settings') expandedMenus.value['users-settings'] = true
@@ -262,9 +262,9 @@ const handleLogout = async () => {
                 <span v-show="isSidebarOpen" class="truncate">Kalender Akademik & Libur</span>
               </router-link>
 
-              <!-- Presensi Mandiri GPS Guru -->
+              <!-- Presensi Mandiri GPS Guru (disembunyikan untuk wali & akun Admin Server tanpa profil guru/tendik) -->
               <router-link
-                v-if="!auth.isWali"
+                v-if="!auth.isWali && (!auth.isAdmin || auth.user?.teacher || auth.user?.staff || (auth.user as any)?.profile_detail)"
                 to="/presensi"
                 class="flex items-center rounded-xl font-medium transition-all group"
                 :class="[
@@ -562,8 +562,42 @@ const handleLogout = async () => {
             </div>
             <div v-show="!isSidebarOpen" class="h-px bg-slate-100 my-1 mx-2"></div>
             <nav class="space-y-1">
-              <!-- Jadwal Mengajar Guru -->
+              <!-- Jurnal Harian Guru (Terintegrasi Otomatis dengan Jadwal Mingguan) -->
               <router-link
+                to="/jurnal-harian-guru"
+                class="flex items-center rounded-xl font-medium transition-all group"
+                :class="[
+                  isSidebarOpen ? 'gap-3 px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
+                  route.path === '/jurnal-harian-guru' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
+                ]"
+                title="Jurnal Harian Guru"
+              >
+                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                </svg>
+                <span v-show="isSidebarOpen" class="truncate">Jurnal Harian Guru</span>
+              </router-link>
+
+              <!-- Rekap Jurnal Tendik (Kepsek / Admin / Pengawas) -->
+              <router-link
+                v-if="auth.canMonitor"
+                to="/rekap-jurnal-guru"
+                class="flex items-center rounded-xl font-medium transition-all group"
+                :class="[
+                  isSidebarOpen ? 'gap-3 px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
+                  route.path === '/rekap-jurnal-guru' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
+                ]"
+                title="Rekap Jurnal Tendik"
+              >
+                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                </svg>
+                <span v-show="isSidebarOpen" class="truncate">Rekap Jurnal Tendik</span>
+              </router-link>
+
+              <!-- Jadwal Mengajar Guru (disembunyikan untuk Guru biasa; sudah digantikan Jurnal Harian Guru) -->
+              <router-link
+                v-if="auth.canMonitor"
                 to="/my-schedule"
                 class="flex items-center rounded-xl font-medium transition-all group"
                 :class="[
@@ -576,23 +610,6 @@ const handleLogout = async () => {
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
                 <span v-show="isSidebarOpen" class="truncate">Jadwal Mengajar Guru</span>
-              </router-link>
-
-              <!-- Kalender Akademik & Hari Libur (Bisa dilihat Semua Guru) -->
-              <router-link
-                v-if="auth.isGuru"
-                to="/classes-schedules?tab=calendar"
-                class="flex items-center rounded-xl font-medium transition-all group"
-                :class="[
-                  isSidebarOpen ? 'gap-3 px-3 py-2' : 'justify-center py-2 px-0 w-11 h-10 mx-auto',
-                  route.path === '/classes-schedules' && route.query.tab === 'calendar' ? 'bg-emerald-600 text-white font-bold shadow-md shadow-emerald-600/20' : 'text-slate-600 hover:bg-emerald-50/70 hover:text-emerald-800'
-                ]"
-                title="Kalender Akademik & Libur"
-              >
-                <svg class="w-5 h-5 shrink-0 transition-transform group-hover:scale-110" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <span v-show="isSidebarOpen" class="truncate">Kalender Akademik & Libur</span>
               </router-link>
 
               <!-- Presensi Siswa Harian (Wali Kelas) -->
@@ -717,8 +734,8 @@ const handleLogout = async () => {
                 <span v-show="isSidebarOpen" class="truncate">Riwayat Presensi Guru</span>
               </router-link>
 
-              <!-- Tahfidz & Kegiatan (Dengan Sub-menu) -->
-              <div class="space-y-0.5">
+              <!-- Tahfidz & Kegiatan (Khusus Monitoring/Admin; input harian guru lewat Jurnal Harian Guru) -->
+              <div v-if="auth.canMonitor" class="space-y-0.5">
                 <div class="flex items-center">
                   <router-link
                     to="/progress-activities"
@@ -769,6 +786,14 @@ const handleLogout = async () => {
                   >
                     <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/progress-activities' && (route.query.tab === 'progress' || !route.query.tab) ? 'bg-emerald-600' : 'bg-slate-300'"></span>
                     <span class="truncate">Progres Tahfidz</span>
+                  </router-link>
+                  <router-link
+                    to="/kelompok-tahfidz"
+                    class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px] transition-all"
+                    :class="route.path === '/kelompok-tahfidz' ? 'bg-emerald-100/70 text-emerald-900 font-bold' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'"
+                  >
+                    <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/kelompok-tahfidz' ? 'bg-emerald-600' : 'bg-slate-300'"></span>
+                    <span class="truncate">Kelompok Tahfidz</span>
                   </router-link>
                   <router-link
                     to="/progress-activities?tab=activities"
@@ -1689,6 +1714,32 @@ const handleLogout = async () => {
                   <div class="px-2 pb-1.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">KBM & Progres</div>
                   <div class="space-y-1">
                     <router-link 
+                      to="/jurnal-harian-guru" 
+                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all"
+                      :class="route.path === '/jurnal-harian-guru' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                      @click="isMobileDrawerOpen = false"
+                    >
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                      </svg>
+                      <span>Jurnal Harian Guru</span>
+                    </router-link>
+
+                    <router-link
+                      v-if="auth.canMonitor"
+                      to="/rekap-jurnal-guru"
+                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all"
+                      :class="route.path === '/rekap-jurnal-guru' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
+                      @click="isMobileDrawerOpen = false"
+                    >
+                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                      </svg>
+                      <span>Rekap Jurnal Tendik</span>
+                    </router-link>
+
+                    <router-link 
+                      v-if="auth.canMonitor"
                       to="/my-schedule" 
                       class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all"
                       :class="route.path === '/my-schedule' && route.query.mode !== 'homeroom' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
@@ -1698,19 +1749,6 @@ const handleLogout = async () => {
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                       <span>Jadwal Mengajar Guru</span>
-                    </router-link>
-
-                    <router-link 
-                      v-if="auth.isGuru"
-                      to="/classes-schedules?tab=calendar" 
-                      class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition-all"
-                      :class="route.path === '/classes-schedules' && route.query.tab === 'calendar' ? 'bg-emerald-600 text-white font-bold' : 'text-slate-700 hover:bg-slate-100'"
-                      @click="isMobileDrawerOpen = false"
-                    >
-                      <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                      </svg>
-                      <span>Kalender Akademik & Libur</span>
                     </router-link>
 
                     <router-link 
@@ -1822,8 +1860,8 @@ const handleLogout = async () => {
                       <span>Riwayat Presensi Guru</span>
                     </router-link>
 
-                    <!-- Tahfidz & Kegiatan (Mobile Sub-menu) -->
-                    <div class="space-y-0.5">
+                    <!-- Tahfidz & Kegiatan (Mobile Sub-menu — khusus Admin/Monitoring) -->
+                    <div v-if="auth.canMonitor" class="space-y-0.5">
                       <div class="flex items-center">
                         <router-link 
                           to="/progress-activities" 
@@ -1865,6 +1903,15 @@ const handleLogout = async () => {
                         >
                           <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/progress-activities' && (route.query.tab === 'progress' || !route.query.tab) ? 'bg-emerald-600' : 'bg-slate-300'"></span>
                           <span>Progres Tahfidz</span>
+                        </router-link>
+                        <router-link
+                          to="/kelompok-tahfidz"
+                          class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-[11px]"
+                          :class="route.path === '/kelompok-tahfidz' ? 'bg-emerald-100/70 text-emerald-900 font-bold' : 'text-slate-600 hover:bg-slate-100'"
+                          @click="isMobileDrawerOpen = false"
+                        >
+                          <span class="w-1.5 h-1.5 rounded-full shrink-0" :class="route.path === '/kelompok-tahfidz' ? 'bg-emerald-600' : 'bg-slate-300'"></span>
+                          <span>Kelompok Tahfidz</span>
                         </router-link>
                         <router-link
                           to="/progress-activities?tab=activities"

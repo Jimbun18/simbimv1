@@ -37,6 +37,8 @@ use App\Http\Controllers\Api\SubjectController;
 use App\Http\Controllers\Api\TeacherAssignmentController;
 use App\Http\Controllers\Api\TeacherAttendanceController;
 use App\Http\Controllers\Api\TeacherController;
+use App\Http\Controllers\Api\TahfidzGroupController;
+use App\Http\Controllers\Api\TeacherDailyJournalController;
 use App\Http\Controllers\Api\TeachingEvidenceController;
 use App\Http\Controllers\Api\TimeSlotController;
 use App\Http\Controllers\Api\UserController;
@@ -114,6 +116,31 @@ Route::prefix('v1')->group(function () {
             Route::delete('/{id}', [TeachingEvidenceController::class, 'destroy']);
         });
 
+        // Jurnal Harian Guru (khusus Tendik / Guru / Pimpinan / Pengawas — blokir role wali)
+        Route::middleware('role:kepala_sekolah,staf_admin,guru,pengawas')->prefix('daily-journals')->group(function () {
+            Route::get('/today', [TeacherDailyJournalController::class, 'today']);
+            Route::get('/monitoring', [TeacherDailyJournalController::class, 'monitoring']);
+            Route::get('/teachers', [TeacherDailyJournalController::class, 'listTeachers']);
+            Route::get('/teachers/{teacherId}', [TeacherDailyJournalController::class, 'teacherJournals']);
+            Route::get('/{id}', [TeacherDailyJournalController::class, 'showJournal'])->whereNumber('id');
+            Route::post('/entries', [TeacherDailyJournalController::class, 'storeEntry']);
+            Route::delete('/entries/{id}', [TeacherDailyJournalController::class, 'destroyEntry']);
+            Route::post('/{id}/submit', [TeacherDailyJournalController::class, 'submit']);
+            Route::post('/{id}/review', [TeacherDailyJournalController::class, 'review']);
+        });
+
+        // Kelompok Iqro & Tahfidz serta Al-Qur'an & Tahfidz / Calistung
+        Route::middleware('role:kepala_sekolah,staf_admin,guru,pengawas')->group(function () {
+            Route::get('/tahfidz-groups/my-groups', [TahfidzGroupController::class, 'myGroups']);
+            Route::get('/tahfidz-groups', [TahfidzGroupController::class, 'index']);
+        });
+        Route::middleware('role:kepala_sekolah,staf_admin')->group(function () {
+            Route::post('/tahfidz-groups', [TahfidzGroupController::class, 'store']);
+            Route::put('/tahfidz-groups/{tahfidz_group}', [TahfidzGroupController::class, 'update']);
+            Route::patch('/tahfidz-groups/{tahfidz_group}', [TahfidzGroupController::class, 'update']);
+            Route::delete('/tahfidz-groups/{tahfidz_group}', [TahfidzGroupController::class, 'destroy']);
+        });
+
         // Student Attendance (FR-ABS-04, FR-ABS-07, FR-ABS-08)
         Route::prefix('attendance/students')->group(function () {
             Route::get('/homeroom-monitoring', [StudentAttendanceController::class, 'homeroomMonitoring']);
@@ -133,6 +160,8 @@ Route::prefix('v1')->group(function () {
         Route::post('/progress', [LearningProgressController::class, 'store']);
         Route::post('/progress/batch', [LearningProgressController::class, 'batchStore']);
         Route::get('/progress/summary/{student}', [LearningProgressController::class, 'summary']);
+        Route::get('/progress/card/{student}', [LearningProgressController::class, 'progressCard'])
+            ->middleware('role:kepala_sekolah,staf_admin,guru,pengawas');
         Route::get('/progress/{id}', [LearningProgressController::class, 'show']);
         Route::put('/progress/{id}', [LearningProgressController::class, 'update']);
         Route::delete('/progress/{id}', [LearningProgressController::class, 'destroy']);

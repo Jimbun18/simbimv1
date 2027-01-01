@@ -50,7 +50,7 @@ class StaffController extends Controller
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'nik' => ['required', 'string', 'size:16', 'regex:/^\d{16}$/', 'unique:staff,nik'],
+            'nik' => ['nullable', 'string', 'size:16', 'regex:/^\d{16}$/', 'unique:staff,nik'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'jenis_kelamin' => ['required', 'in:L,P'],
             'tempat_lahir' => ['required', 'string', 'max:100'],
@@ -105,7 +105,7 @@ class StaffController extends Controller
     public function update(Request $request, Staff $staff): JsonResponse
     {
         $validated = $request->validate([
-            'nik' => ['sometimes', 'required', 'string', 'size:16', 'regex:/^\d{16}$/', Rule::unique('staff', 'nik')->ignore($staff->id)],
+            'nik' => ['nullable', 'string', 'size:16', 'regex:/^\d{16}$/', Rule::unique('staff', 'nik')->ignore($staff->id)],
             'nama_lengkap' => ['sometimes', 'required', 'string', 'max:150'],
             'jenis_kelamin' => ['sometimes', 'required', 'in:L,P'],
             'tempat_lahir' => ['sometimes', 'required', 'string', 'max:100'],

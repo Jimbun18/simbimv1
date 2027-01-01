@@ -106,7 +106,12 @@
                   </span>
                   <div>
                     <span class="font-bold text-gray-900 block">{{ item.subject?.nama }}</span>
-                    <span v-if="item.subject?.is_tematik" class="text-[10px] text-purple-600 font-semibold">Tematik Terpadu</span>
+                    <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                      <span v-if="item.muatan_pelajaran" class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-bold">
+                        {{ item.muatan_pelajaran }}
+                      </span>
+                      <span v-else-if="item.subject?.is_tematik" class="text-[10px] text-purple-600 font-semibold">Tematik Terpadu (Semua Muatan)</span>
+                    </div>
                   </div>
                 </div>
               </td>
@@ -229,6 +234,7 @@
             <select
               v-model="assignmentForm.subject_id"
               required
+              @change="assignmentForm.muatan_pelajaran = ''"
               class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs bg-white text-gray-800 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 outline-none transition font-medium"
             >
               <option value="" disabled>-- Pilih Mata Pelajaran / Tema --</option>
@@ -236,6 +242,25 @@
                 {{ s.kode }} - {{ s.nama }} {{ s.is_tematik ? '(Tematik)' : '' }}
               </option>
             </select>
+          </div>
+
+          <!-- Muatan Mata Pelajaran Spesifik (muncul otomatis jika Tema dipilih) -->
+          <div v-if="selectedSubjectMuatan.length > 0" class="p-3 rounded-xl bg-blue-50/70 border border-blue-200/80 space-y-1.5">
+            <label class="block text-xs font-bold text-blue-900">
+              Mata Pelajaran Spesifik (Opsional)
+            </label>
+            <select
+              v-model="assignmentForm.muatan_pelajaran"
+              class="w-full px-3 py-2 rounded-xl border border-blue-200 text-xs bg-white text-gray-800 focus:ring-2 focus:ring-blue-500 outline-none transition font-medium"
+            >
+              <option value="">-- Semua Muatan dalam Tema Ini --</option>
+              <option v-for="m in selectedSubjectMuatan" :key="m" :value="m">
+                {{ m }}
+              </option>
+            </select>
+            <p class="text-[10.5px] text-blue-700/80">
+              Pilih mata pelajaran tertentu jika 1 Tema diajar oleh lebih dari 1 guru (mis. PJOK vs Gardening/Crafting).
+            </p>
           </div>
 
           <!-- Rombel Kelas -->
@@ -366,11 +391,20 @@ const filterClass = ref('');
 const assignmentForm = ref<any>({
   teacher_id: '',
   subject_id: '',
+  muatan_pelajaran: '',
   class_id: '',
   academic_year_id: null,
   jam_per_minggu: 4,
   keterangan: 'Reguler (Seluruh Sesi)',
   keterangan_custom: '',
+});
+
+const selectedSubjectMuatan = computed<string[]>(() => {
+  const s = subjectsList.value.find((item: any) => Number(item.id) === Number(assignmentForm.value.subject_id));
+  if (s && s.is_tematik && Array.isArray(s.muatan_pelajaran)) {
+    return s.muatan_pelajaran;
+  }
+  return [];
 });
 
 const loadLookups = async () => {
@@ -429,6 +463,7 @@ const openCreateModal = () => {
   assignmentForm.value = {
     teacher_id: teachersList.value[0]?.id || '',
     subject_id: subjectsList.value[0]?.id || '',
+    muatan_pelajaran: '',
     class_id: classesList.value[0]?.id || '',
     academic_year_id: props.activeYearId || null,
     jam_per_minggu: 4,
@@ -452,6 +487,7 @@ const openEditModal = (item: any) => {
   assignmentForm.value = {
     teacher_id: item.teacher_id,
     subject_id: item.subject_id,
+    muatan_pelajaran: item.muatan_pelajaran || '',
     class_id: item.class_id,
     academic_year_id: item.academic_year_id || props.activeYearId || null,
     jam_per_minggu: item.jam_per_minggu || 4,

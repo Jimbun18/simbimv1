@@ -360,6 +360,7 @@ class StudentObservationController extends Controller
 
         $validated = $request->validate([
             'student_id' => ['required', 'exists:students,id'],
+            'journal_entry_id' => ['nullable', 'exists:teacher_daily_journal_entries,id'],
             'tanggal' => ['required', 'date'],
             'waktu' => ['nullable', 'string', 'max:100'],
             'tempat' => ['nullable', 'string', 'max:150'],

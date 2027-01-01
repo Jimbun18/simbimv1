@@ -14,7 +14,7 @@ class TeacherAssignmentController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $query = TeacherAssignment::with(['teacher:id,nama_lengkap,nip', 'subject:id,nama,kode', 'schoolClass:id,nama,kode', 'academicYear:id,nama,status', 'semesterModel:id,semester,status']);
+        $query = TeacherAssignment::with(['teacher:id,nama_lengkap,nip', 'subject:id,nama,kode,is_tematik,muatan_pelajaran', 'schoolClass:id,nama,kode', 'academicYear:id,nama,status', 'semesterModel:id,semester,status']);
 
         if ($request->filled('academic_year_id')) {
             $query->where('academic_year_id', $request->query('academic_year_id'));
@@ -62,6 +62,7 @@ class TeacherAssignmentController extends Controller
         $validated = $request->validate([
             'teacher_id' => ['required', 'exists:teachers,id'],
             'subject_id' => ['required', 'exists:subjects,id'],
+            'muatan_pelajaran' => ['nullable', 'string', 'max:100'],
             'class_id' => ['required', 'exists:classes,id'],
             'academic_year_id' => ['nullable', 'exists:academic_years,id'],
             'jam_per_minggu' => ['nullable', 'integer', 'min:1', 'max:60'],
@@ -76,13 +77,21 @@ class TeacherAssignmentController extends Controller
             $validated['academic_year_id'] = $activeYear?->id;
         }
 
-        $exists = TeacherAssignment::where('teacher_id', $validated['teacher_id'])
+        $muatan = !empty($validated['muatan_pelajaran']) ? trim($validated['muatan_pelajaran']) : null;
+        $validated['muatan_pelajaran'] = $muatan;
+
+        $existsQuery = TeacherAssignment::where('teacher_id', $validated['teacher_id'])
             ->where('subject_id', $validated['subject_id'])
             ->where('class_id', $validated['class_id'])
-            ->where('academic_year_id', $validated['academic_year_id'])
-            ->exists();
+            ->where('academic_year_id', $validated['academic_year_id']);
 
-        if ($exists) {
+        if ($muatan === null) {
+            $existsQuery->whereNull('muatan_pelajaran');
+        } else {
+            $existsQuery->where('muatan_pelajaran', $muatan);
+        }
+
+        if ($existsQuery->exists()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Penugasan guru untuk mata pelajaran dan kelas ini sudah terdaftar pada tahun ajaran tersebut.',
@@ -126,6 +135,7 @@ class TeacherAssignmentController extends Controller
         $validated = $request->validate([
             'teacher_id' => ['sometimes', 'required', 'exists:teachers,id'],
             'subject_id' => ['sometimes', 'required', 'exists:subjects,id'],
+            'muatan_pelajaran' => ['nullable', 'string', 'max:100'],
             'class_id' => ['sometimes', 'required', 'exists:classes,id'],
             'academic_year_id' => ['sometimes', 'required', 'exists:academic_years,id'],
             'jam_per_minggu' => ['nullable', 'integer', 'min:1', 'max:60'],
@@ -134,6 +144,10 @@ class TeacherAssignmentController extends Controller
             'jam_per_minggu.max' => 'Beban jam pelajaran per minggu maksimal 60 JP.',
             'jam_per_minggu.min' => 'Beban jam pelajaran per minggu minimal 1 JP.',
         ]);
+
+        if (array_key_exists('muatan_pelajaran', $validated)) {
+            $validated['muatan_pelajaran'] = !empty($validated['muatan_pelajaran']) ? trim($validated['muatan_pelajaran']) : null;
+        }
 
         $oldData = $teacherAssignment->toArray();
         $validated['updated_by'] = auth()->id();
@@ -190,7 +204,10 @@ class TeacherAssignmentController extends Controller
             return response()->json(['success' => false, 'message' => 'Tahun ajaran tidak aktif.'], 400);
         }
 
-        $assignments = TeacherAssignment::where('academic_year_id', $activeYear->id)->get();
+        // Jalankan penugasan umum (tanpa muatan) lebih dulu, lalu muatan spesifik agar spesifik selalu menang
+        $assignments = TeacherAssignment::where('academic_year_id', $activeYear->id)
+            ->orderByRaw('CASE WHEN muatan_pelajaran IS NULL OR muatan_pelajaran = "" THEN 0 ELSE 1 END ASC')
+            ->get();
         $updatedCount = 0;
 
         foreach ($assignments as $a) {
@@ -212,6 +229,26 @@ class TeacherAssignmentController extends Controller
         $query = Schedule::where('academic_year_id', $a->academic_year_id)
             ->where('class_id', $a->class_id)
             ->where('subject_id', $a->subject_id);
+
+        if (!empty($a->muatan_pelajaran)) {
+            $m = strtolower(trim($a->muatan_pelajaran));
+            $keywords = match (true) {
+                str_contains($m, 'ppkn') || str_contains($m, 'pancasila') || str_contains($m, 'pmp') => ['ppkn', 'pmp', 'pancasila'],
+                str_contains($m, 'qur') => ['quran', "qur'an", 'hadits', 'hadis'],
+                str_contains($m, 'akidah') || str_contains($m, 'aqidah') => ['akidah', 'aqidah', 'akhlak', 'ahlak'],
+                str_contains($m, 'fiqih') || str_contains($m, 'fikih') => ['fiqih', 'fikih'],
+                str_contains($m, 'sejarah kebudayaan') || $m === 'ski' => ['ski', 'sejarah kebudayaan'],
+                str_contains($m, 'seni') => ['seni'],
+                str_contains($m, 'ekonomi') => ['ekonomi'],
+                default => [$m],
+            };
+
+            $query->where(function ($q) use ($keywords) {
+                foreach ($keywords as $kw) {
+                    $q->orWhereRaw('LOWER(judul_kegiatan) LIKE ?', ["%{$kw}%"]);
+                }
+            });
+        }
 
         if ($a->keterangan && str_contains(strtolower($a->keterangan), 'pagi')) {
             $query->whereHas('timeSlot', fn($q) => $q->where('jam_mulai', '<', '09:20:00'));

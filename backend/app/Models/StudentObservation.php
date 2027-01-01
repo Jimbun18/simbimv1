@@ -15,6 +15,7 @@ class StudentObservation extends Model
         'class_id',
         'academic_year_id',
         'teacher_id',
+        'journal_entry_id',
         'tanggal',
         'waktu',
         'tempat',
@@ -51,6 +52,11 @@ class StudentObservation extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(Student::class);
+    }
+
+    public function journalEntry(): BelongsTo
+    {
+        return $this->belongsTo(TeacherDailyJournalEntry::class, 'journal_entry_id');
     }
 
     public function schoolClass(): BelongsTo
